@@ -334,6 +334,7 @@ _setup_action_remove() {
   local conf="$1" p ans name
   local -a secs=()
   while IFS= read -r p; do secs+=("$p"); done < <(_setup_conf_wizard_providers "$conf")
+  grep -qx '\[antigravity\]' "$conf" && secs+=(antigravity)
   local provider
   provider=$(_setup_choose_provider 'Remove which provider? ' "${secs[@]}") || { printf 'Cancelled.\n'; return 0; }
   name=$(provider_display_name "$provider")

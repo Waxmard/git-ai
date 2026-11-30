@@ -315,12 +315,21 @@ provider_is_valid() {
   esac
 }
 
+# provider_is_disabled PROVIDER
+# True when PROVIDER ships switched off (see die_if_provider_disabled).
+provider_is_disabled() {
+  [[ $1 == antigravity ]]
+}
+
 # die_if_provider_disabled PROVIDER
 # Dies with the reason when PROVIDER ships switched off. antigravity: Google's
 # FAQ bars third-party applications from running agy on consumer plans. To turn
-# it back on, delete its arm here and restore the token in provider_is_valid,
-# _all_provider_tokens (config.sh) and SETUP_PROVIDERS (setup.sh).
+# it back on, delete it from provider_is_disabled and its arm here, restore the
+# token in provider_is_valid, _all_provider_tokens (config.sh) and
+# SETUP_PROVIDERS (setup.sh), and drop the [antigravity] fallback in
+# _setup_action_remove (setup-edit.sh).
 die_if_provider_disabled() {
+  provider_is_disabled "$1" || return 0
   case $1 in
     antigravity)
       die "antigravity is disabled: Google's terms do not let a third-party application run the Antigravity CLI on a consumer plan (https://antigravity.google/docs/faq). Use gemini-api or vertex-gemini instead." ;;
