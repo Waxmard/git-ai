@@ -144,6 +144,7 @@ _setup_action_add() {
   # project exists. Re-adding it therefore means "attach another GCP project",
   # and the new project starts from what its siblings already run.
   if [[ "$provider" == vertex ]]; then
+    _setup_vertex_require_per_project || return 1
     _setup_choose_vertex_projects "$provider" "$conf"
     # No project anywhere: the base sections are the only place left to pin, and
     # vertex resolves its project from the environment at run time.
@@ -238,6 +239,7 @@ _setup_pin_new_projects() {
 # a vertex provider with no project cannot run, so "clear the list" is not a
 # state the wizard will write (drop vertex entirely via remove-provider).
 _setup_change_vertex_projects() {
+  _setup_vertex_require_per_project || return 1
   local conf="$1" current p sweep seed
   current=$(_setup_current_vertex_projects "$conf")
   [[ -n "$current" ]] && printf 'Current vertex projects: %s\n' "$current"
@@ -525,6 +527,7 @@ _setup_action_models() {
   local provider scope
   provider=$(_setup_choose_provider 'Change models for which provider? ' "${secs[@]}") || { printf 'Cancelled.\n'; return 0; }
   if [[ "$provider" == vertex ]]; then
+    _setup_vertex_require_per_project || return 1
     scope=$(_setup_pick_vertex_scope "$conf") || { printf 'Cancelled.\n'; return 0; }
     provider="$scope"
   fi

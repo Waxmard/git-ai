@@ -1,8 +1,6 @@
 #!/usr/bin/env bats
 load '../helpers/common'
 
-# Exercises the Anthropic and OpenAI-compatible runners with a stubbed `curl`
-# that records the request and replays a canned response.
 setup() {
   load_bats_libs
   TEST_DIR="$(mktemp -d)"

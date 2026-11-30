@@ -51,3 +51,4 @@ jobs:
           claude_args: |
             --append-system-prompt "Follow the repo rules in AGENTS.md."
             --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr review ${{ github.event.pull_request.number }} --approve:*),Bash(gh pr review ${{ github.event.pull_request.number }} --request-changes:*)"
+            --disallowedTools "Agent"

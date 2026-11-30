@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   line-limit:
-    name: Enforce per-file line cap
+    name: Enforce line cap and doc budgets
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

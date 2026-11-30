@@ -372,7 +372,7 @@ deny_dirs = ~/work, ~/clients/acme
 
 ### Pinning a GCP account (Vertex)
 
-`git-ai setup` writes `project` / `region` / `account` for a single Vertex provider for you. This section is the manual reference for that, plus the advanced cases the wizard leaves alone: service-account `credentials=`, the shared `[vertex]` block, and multi-project profiles.
+`git-ai setup` writes per-project `[vertex-<family>@<project>]` sections for you, plus `region` / `account` in the shared `[vertex]` block. This section is the manual reference, plus the advanced cases the wizard leaves alone: service-account `credentials=`, the shared `[vertex]` block, and multi-project profiles. The base-section `project =` shape below is hand-edit only: the wizard refuses to edit a config that uses it (use "Reset" to convert).
 
 A `[vertex-*]` section accepts optional `key = value` lines alongside its model IDs to pin which account and project that provider uses (these keys are not models and never appear in the picker):
 
