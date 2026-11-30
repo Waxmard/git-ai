@@ -5,16 +5,6 @@
 # Calls into lib/ai-common.sh (provider_ready, discover_models, conf_*,
 # render_options_conf, key storage); cmd_setup itself stays in bin/git-ai.
 
-# Canonical provider order for the setup wizard, by strength of intent signal:
-# an installed CLI or a configured gcloud project is a deliberate act, while an
-# exported API key can be stray spillover from another project. The fast path
-# seeds the per-repo default from the FIRST ready provider in this order, so it
-# must never let a stray key outrank a deliberate install.
-# `vertex` is the single user-facing Vertex AI entry: the wizard never shows
-# the vertex-gemini/vertex-anthropic split — it expands the token itself and
-# routes each model to the right internal provider by its id.
-SETUP_PROVIDERS=(claude-code codex vertex gemini-api anthropic-api openai-api)
-
 # Expand a wizard provider token into the concrete runnable provider(s) it
 # stands for: `vertex` covers both internal vertex providers; everything else
 # is already concrete.
@@ -159,7 +149,7 @@ _setup_provider_label() {
 _setup_status_table() {
   local p reason
   printf 'Detected providers:\n\n'
-  for p in "${SETUP_PROVIDERS[@]}"; do
+  for p in "${GIT_AI_PROVIDERS[@]}"; do
     if reason=$(provider_ready "$p" 2>&1 1>/dev/null); then
       _SETUP_READY_CACHE+="$p=ready"$'\n'
       printf '  [ready]  %s\n' "$(provider_display_name "$p")"
@@ -185,9 +175,9 @@ SETUP_FZF_OPTS=(--height=40% --reverse --cycle --border --no-sort --tiebreak=ind
 # Prints chosen provider tokens, one per line.
 _setup_pick_providers() {
   local p line
-  _setup_warm_ready "${SETUP_PROVIDERS[@]}"
+  _setup_warm_ready "${GIT_AI_PROVIDERS[@]}"
   if _setup_has_fzf; then
-    for p in "${SETUP_PROVIDERS[@]}"; do
+    for p in "${GIT_AI_PROVIDERS[@]}"; do
       printf '%s|%s\n' "$p" "$(_setup_provider_label "$p")"
     done | env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE \
       fzf --multi --delimiter='|' --with-nth=2 "${SETUP_FZF_OPTS[@]}" \
@@ -199,7 +189,7 @@ _setup_pick_providers() {
 
   # Numbered fallback.
   local i=1
-  for p in "${SETUP_PROVIDERS[@]}"; do
+  for p in "${GIT_AI_PROVIDERS[@]}"; do
     printf '  %d) %s\n' "$i" "$(_setup_provider_label "$p")" >&2
     i=$((i + 1))
   done
@@ -207,8 +197,8 @@ _setup_pick_providers() {
   local n
   for n in $line; do
     [[ "$n" =~ ^[0-9]+$ ]] || continue
-    ((n >= 1 && n <= ${#SETUP_PROVIDERS[@]})) || continue
-    printf '%s\n' "${SETUP_PROVIDERS[$((n - 1))]}"
+    ((n >= 1 && n <= ${#GIT_AI_PROVIDERS[@]})) || continue
+    printf '%s\n' "${GIT_AI_PROVIDERS[$((n - 1))]}"
   done
 }
 
@@ -658,7 +648,7 @@ _setup_fresh() {
   if [[ -z "${GIT_AI_NO_SETUP_FAST:-}" ]]; then
     local -a ready=()
     local p
-    for p in "${SETUP_PROVIDERS[@]}"; do
+    for p in "${GIT_AI_PROVIDERS[@]}"; do
       if provider_ready "$p" 2>/dev/null; then
         ready+=("$p")
       elif [[ "$p" == vertex ]] && _vertex_has_auth ""; then

@@ -14,10 +14,9 @@ A provider token may be profile-qualified (`base@profile`): dispatch on the base
 identical `Authorization: Bearer` + `{model,messages}` + `{choices[0].message.content}`
 wire format): `openai-api` is the only member today, so its metadata lives in
 the ordinary per-provider `case` arms — `provider_ready`, `provider_display_name`,
-`provider_key_meta`, `recommended_model` and `provider_is_valid` (`auth.sh`),
-`run_provider` (`provider.sh`), `_models_dev_key` and `_fetch_models`
-(`discovery.sh`), `_all_provider_tokens` (`config.sh`), and `SETUP_PROVIDERS`
-(`setup.sh`). The wire format itself is still shared code:
+`provider_key_meta` and `recommended_model` (`auth.sh`), `run_provider`
+(`provider.sh`), `_models_dev_key` and `_fetch_models` (`discovery.sh`), plus
+one `GIT_AI_PROVIDERS` entry (`auth.sh`), the sole provider list. The wire format itself is still shared code:
 `_run_openai_compat_api` and `_fetch_models_openai_api` take a base URL, so a
 second provider means a new arm in each of those lists rather than a new runner.
 A user's `base_url =` under `[openai-api]` points the same provider at any

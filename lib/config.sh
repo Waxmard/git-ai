@@ -14,9 +14,16 @@ order_by_recent() {
   done
 }
 
-# _all_provider_tokens — every runnable provider token.
+# _all_provider_tokens — every runnable provider token, `vertex` expanded.
 _all_provider_tokens() {
-  printf '%s\n' vertex-gemini vertex-anthropic gemini-api claude-code anthropic-api openai-api codex
+  local p
+  for p in "${GIT_AI_PROVIDERS[@]}"; do
+    if [[ $p == vertex ]]; then
+      printf '%s\n' vertex-gemini vertex-anthropic
+    else
+      printf '%s\n' "$p"
+    fi
+  done
 }
 
 list_providers() {

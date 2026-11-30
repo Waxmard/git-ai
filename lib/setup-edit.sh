@@ -127,7 +127,7 @@ _setup_action_add() {
   done < <(parse_user_options)
 
   local -a cands=()
-  for p in "${SETUP_PROVIDERS[@]}"; do
+  for p in "${GIT_AI_PROVIDERS[@]}"; do
     case "$p" in
       # Vertex is a (project/account) pair, so it's always re-offered here even
       # when already configured — adding it again lets the user attach another
@@ -334,7 +334,9 @@ _setup_action_remove() {
   local conf="$1" p ans name
   local -a secs=()
   while IFS= read -r p; do secs+=("$p"); done < <(_setup_conf_wizard_providers "$conf")
-  grep -qx '\[antigravity\]' "$conf" && secs+=(antigravity)
+  for p in "${GIT_AI_DISABLED_PROVIDERS[@]}"; do
+    grep -qx "\\[${p}\\]" "$conf" && secs+=("$p")
+  done
   local provider
   provider=$(_setup_choose_provider 'Remove which provider? ' "${secs[@]}") || { printf 'Cancelled.\n'; return 0; }
   name=$(provider_display_name "$provider")
