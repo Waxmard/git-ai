@@ -344,11 +344,12 @@ _setup_vertex_require_per_project() {
 # Returns 2 — not 0 — for that case: callers pin models on what they treat as
 # newly added suffixes, so "already configured" reported as success is what
 # recreates the duplicate the guard above just declined to write.
-# The three writers below call _setup_vertex_require_per_project first, and
-# nothing else does: a wizard action the user backs out of must leave the file
-# untouched. They abort when it refuses — an edit written over a config still in
-# the shared shape would silently miss (base models keep expanding, so a scoped
-# unpin does nothing), and reporting it as done would hide that.
+# The three writers below call _setup_vertex_require_per_project too, as a
+# safety net behind the wizard actions, which run it before any picker opens. A
+# wizard action the user backs out of must leave the file untouched. Writers
+# abort when it refuses — an edit written over a config still in the shared
+# shape would silently miss (base models keep expanding, so a scoped unpin does
+# nothing), and reporting it as done would hide that.
 _setup_vertex_add_project() {
   local conf="$1" project="$2" p
   _setup_vertex_require_per_project || return 1

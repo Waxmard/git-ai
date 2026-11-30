@@ -40,8 +40,8 @@ cmd_up() {
   evidence="$state/evidence/$(date +%Y%m%d-%H%M%S)"
   mkdir -p "$evidence"
   printf 'SANDBOX=%q\nEVIDENCE=%q\nGITDIR=%q\n' "$sandbox" "$evidence" "$gitdir" >"$state/state.env"
-  PATH="$root/bin:$PATH" tmux new-session -d -s "$SESSION" -x 200 -y 50 -c "$root" \
-    -e "XDG_CONFIG_HOME=$sandbox" -e BASH_SILENCE_DEPRECATION_WARNING=1 bash --norc --noprofile
+  tmux new-session -d -s "$SESSION" -x 200 -y 50 -c "$root" \
+    -e "PATH=$root/bin:$PATH" -e "XDG_CONFIG_HOME=$sandbox" -e BASH_SILENCE_DEPRECATION_WARNING=1 bash --norc --noprofile
   printf 'SESSION=%s\nSANDBOX=%s\nEVIDENCE=%s\n' "$SESSION" "$sandbox" "$evidence"
 }
 
