@@ -48,9 +48,6 @@ preview-features = ["audit-command"]
 line-length = 88
 target-version = "py310"
 
-[tool.ruff.format]
-docstring-code-format = true
-
 [tool.ruff.lint]
 select = [
     "E",    # pycodestyle errors
