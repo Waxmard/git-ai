@@ -310,8 +310,20 @@ provider_is_valid() {
         *) return 1 ;;
       esac
       ;;
-    vertex-gemini|vertex-anthropic|gemini-api|antigravity|claude-code|anthropic-api|openai-api|codex|last) return 0 ;;
+    vertex-gemini|vertex-anthropic|gemini-api|claude-code|anthropic-api|openai-api|codex|last) return 0 ;;
     *) return 1 ;;
+  esac
+}
+
+# die_if_provider_disabled PROVIDER
+# Dies with the reason when PROVIDER ships switched off. antigravity: Google's
+# FAQ bars third-party applications from running agy on consumer plans. To turn
+# it back on, delete its arm here and restore the token in provider_is_valid,
+# _all_provider_tokens (config.sh) and SETUP_PROVIDERS (setup.sh).
+die_if_provider_disabled() {
+  case $1 in
+    antigravity)
+      die "antigravity is disabled: Google's terms do not let a third-party application run the Antigravity CLI on a consumer plan (https://antigravity.google/docs/faq). Use gemini-api or vertex-gemini instead." ;;
   esac
 }
 

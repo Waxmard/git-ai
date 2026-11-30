@@ -16,7 +16,7 @@ order_by_recent() {
 
 # _all_provider_tokens — every runnable provider token.
 _all_provider_tokens() {
-  printf '%s\n' vertex-gemini vertex-anthropic gemini-api antigravity claude-code anthropic-api openai-api codex
+  printf '%s\n' vertex-gemini vertex-anthropic gemini-api claude-code anthropic-api openai-api codex
 }
 
 list_providers() {

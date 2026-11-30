@@ -168,6 +168,7 @@ cmd_commit() {
       PROVIDER="$PICKED"
     fi
   fi
+  die_if_provider_disabled "$PROVIDER"
   provider_is_valid "$PROVIDER" || die "unknown auth method: $PROVIDER"
 
   if [[ "$PROVIDER" == "last" ]]; then
@@ -246,6 +247,7 @@ cmd_pr() {
         # (message reuse) and must still be rejected here, not run as a
         # provider.
         local cand_provider="${1%%:*}"
+        die_if_provider_disabled "$cand_provider"
         if [[ "$cand_provider" != last ]] && provider_is_valid "$cand_provider"; then
           PROVIDER="$cand_provider"
           if [[ "$1" == *:* ]]; then
@@ -383,6 +385,7 @@ cmd_providers() {
 }
 
 cmd_models() {
+  die_if_provider_disabled "${1:-}"
   list_models "${1:-}" "${2:-commit}"
 }
 
