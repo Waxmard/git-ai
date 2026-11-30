@@ -22,3 +22,6 @@ jobs:
 
       - name: Check source files are under the line limit
         run: make line-limit
+
+      - name: Check standing docs are under their byte budgets
+        run: make doc-budgets

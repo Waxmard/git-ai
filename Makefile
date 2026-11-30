@@ -6,7 +6,7 @@ export UV_CACHE_DIR := .uv-cache
 # Parallel BATS jobs: default to the machine's core count (GNU parallel/rush required).
 BATS_JOBS ?= $(shell nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)
 
-.PHONY: install uninstall lint line-limit test hooks sync py-format py-lint py-type-check py-test prompts-build prompts-check
+.PHONY: install uninstall lint line-limit doc-budgets test hooks sync py-format py-lint py-type-check py-test prompts-build prompts-check
 
 # --no-parallelize-within-files: per-test GNU-parallel dispatch costs more than
 # it buys for this suite (measured ~16s vs ~10s wall) — file-level fan-out only.
@@ -32,6 +32,9 @@ lint:
 # 800; override with GIT_AI_LINE_LIMIT). Keeps modules small enough to read.
 line-limit:
 	@bash scripts/check-line-limit.sh
+
+doc-budgets:
+	@bash scripts/check-doc-budgets.sh
 
 hooks:
 	@command -v lefthook >/dev/null 2>&1 || { echo "lefthook not installed (run 'mise install' or 'brew install lefthook')"; exit 1; }

@@ -9,6 +9,10 @@ pre-commit:
       glob: "{bin/git-ai,bin/aigit,lib/*.sh,python/git_ai/*.py,scripts/*.sh,scripts/*.py}"
       run: bash scripts/check-line-limit.sh {staged_files}
 
+    doc-budgets:
+      glob: "{AGENTS.md,*/AGENTS.md,doc-budgets.json}"
+      run: bash scripts/check-doc-budgets.sh
+
     no-comments:
       glob: "*.py"
       run: python3 scripts/check-comments.py {staged_files}
