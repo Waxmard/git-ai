@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re
 
+from ._git import COMMIT_LOG_PREFIX
+
 _SECTIONS: list[tuple[str, str]] = [
     ("Features", "feat"),
     ("Bug Fixes", "fix"),
@@ -17,23 +19,16 @@ _SECTIONS: list[tuple[str, str]] = [
     ("Build", "build"),
 ]
 
-# Header for the trailing block of commits that only refine code introduced
-# earlier in the same branch. The prompt instructs the model to fold these into
-# the section they refine rather than emit them as their own section.
 _CHURN_HEADER = "Intra-branch refinements"
 
-# Matches `type` or `type(scope)` or `type!` etc. — captures the leading type.
 _TYPE_RE = re.compile(r"^([a-zA-Z]+)(?:\([^)]*\))?!?:\s*(.*)$")
-
-
-_PREFIX = "GITAI_COMMIT "
 
 
 def _parse_commits(log: str) -> list[tuple[str, str, str, list[str]]]:
     entries: list[tuple[str, str, str, list[str]]] = []
     for line in log.splitlines():
-        if line.startswith(_PREFIX):
-            subject = line[len(_PREFIX) :]
+        if line.startswith(COMMIT_LOG_PREFIX):
+            subject = line.removeprefix(COMMIT_LOG_PREFIX)
             m = _TYPE_RE.match(subject)
             t, desc = (m.group(1), m.group(2)) if m else ("", subject)
             entries.append((subject, t, desc, []))

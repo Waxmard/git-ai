@@ -20,13 +20,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: astral-sh/setup-uv@v10.3.3
+      - uses: astral-sh/setup-uv@v10.4.0
         with:
           enable-cache: true
           cache-dependency-glob: "uv.lock"
 
+      - name: Audit locked deps (uv)
+        run: uv audit --locked
+
       - name: Install dependencies
         run: uv sync --locked
+
+      - name: No comments
+        run: python3 scripts/check-comments.py
 
       - name: Lint (ruff)
         run: make py-lint

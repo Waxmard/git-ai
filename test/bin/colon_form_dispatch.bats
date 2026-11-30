@@ -115,3 +115,17 @@ teardown() {
   assert_failure
   assert_output --partial "unknown argument: last"
 }
+
+@test "antigravity: commit, pr and models refuse it with the reason; providers omits it" {
+  local cmd
+  for cmd in cmd_commit cmd_pr cmd_models; do
+    run "$cmd" antigravity
+    assert_failure
+    assert_output --partial "antigravity is disabled"
+    refute_output --partial "STUB provider"
+  done
+  save_last_provider commit antigravity
+  run cmd_providers commit
+  assert_success
+  refute_output --partial antigravity
+}

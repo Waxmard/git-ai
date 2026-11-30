@@ -27,7 +27,7 @@ setup() {
   done
   mkdir -p "${xdg}/git-ai/models-cache"
   printf 'claude-sonnet-4-6\n' >"${xdg}/git-ai/models-cache/claude-code.list"
-  # Numbered fallback: pick provider 1 (claude-code, first in SETUP_PROVIDERS),
+  # Numbered fallback: pick provider 1 (claude-code, first in GIT_AI_PROVIDERS),
   # default model. Isolated config + repo.
   # GIT_AI_NO_SETUP_FAST forces the manual picker (the readiness fast path would
   # otherwise intercept whenever a real provider CLI is present on this machine).

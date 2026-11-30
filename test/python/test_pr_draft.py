@@ -44,21 +44,17 @@ def test_churn_commits_folded_into_refinements_block() -> None:
     log = _log("feat: add thing", "perf: speed it up", "docs: document it")
     draft = draft_body(log, churn_subjects={"perf: speed it up", "docs: document it"})
 
-    # The feature stays in its own section...
     assert "### Features" in draft
     assert "- add thing" in draft
-    # ...while churn entries leave their type sections for the refinements block.
     assert "### Performance" not in draft
     assert "### Docs" not in draft
     assert "### Intra-branch refinements" in draft
     assert "- speed it up" in draft
     assert "- document it" in draft
-    # The refinements block trails the real sections.
     assert draft.find("### Features") < draft.find("### Intra-branch refinements")
 
 
 def test_churn_only_section_drops_the_section_header() -> None:
-    # The only perf commit is churn → no ### Performance section at all.
     log = _log("feat: a", "perf: tune internal helper")
     draft = draft_body(log, churn_subjects={"perf: tune internal helper"})
     assert "### Performance" not in draft
@@ -73,7 +69,6 @@ def test_no_churn_block_when_subjects_empty() -> None:
 
 
 def test_churn_subject_must_match_full_subject() -> None:
-    # Matching is on the full subject, so a bare description does not fold.
     log = _log("feat: a", "perf: real win")
     draft = draft_body(log, churn_subjects={"real win"})
     assert "### Performance" in draft

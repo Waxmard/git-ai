@@ -16,16 +16,10 @@ from ._git import (
 
 _BASE_CANDIDATE_NAMES = ("main", "master", "dev")
 
-# Caps the fork-parent heuristic so thousands of stale remote branches can't
-# stall a commit. Branches are taken most-recently-committed first.
 _MAX_ENUMERATED_BRANCHES = 50
 
-# Each churn-classified commit costs a `git show` plus a `git blame` per
-# modified file; over the cap, churn detection is skipped entirely.
 _MAX_CHURN_COMMITS = 50
 
-# The content fingerprint diffs the whole branch; over the cap the rebase
-# fast path is skipped rather than paying for a huge `git log -p`.
 _MAX_CONTENT_ID_COMMITS = 200
 
 _HUNK_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+")
@@ -127,8 +121,6 @@ def base_warnings(
             f"shows already-merged work."
         )
 
-    # Fork detection needs a named branch — on detached HEAD "branch looks
-    # forked from 'X'" is nonsense and contradicts the caller's own warning.
     base_ref = origin_ref if has_origin else (base_branch if has_local else None)
     if base_ref and current_branch is not None:
         fork = _nearest_fork_parent(repo_path, current_branch)
@@ -181,48 +173,6 @@ def _shorten_ref(refname: str) -> str | None:
     return None
 
 
-def _list_branch_refs(repo_path: str | Path, current_branch: str | None) -> list[str]:
-    """Local + origin branch short-refs, newest first, minus the current branch."""
-    out = _git_try(
-        repo_path,
-        "for-each-ref",
-        "--sort=-committerdate",
-        "--format=%(refname)",
-        "refs/heads",
-        "refs/remotes/origin",
-    )
-    if out is None:
-        return []
-    exclude = {"origin"}
-    if current_branch:
-        exclude.add(current_branch)
-        exclude.add(f"origin/{current_branch}")
-    refs: list[str] = []
-    for line in out.splitlines():
-        ref = _shorten_ref(line.strip())
-        if not ref or ref in exclude or ref.endswith("/HEAD"):
-            continue
-        refs.append(ref)
-        if len(refs) >= _MAX_ENUMERATED_BRANCHES:
-            break
-    return refs
-
-
-def _ahead_behind(repo_path: str | Path, ref: str) -> tuple[int, int] | None:
-    """Return (ahead, behind): HEAD-only and ref-only commit counts. None on error."""
-    out = _git_try(repo_path, "rev-list", "--left-right", "--count", f"{ref}...HEAD")
-    if out is None:
-        return None
-    parts = out.split()
-    if len(parts) != 2:
-        return None
-    try:
-        behind, ahead = int(parts[0]), int(parts[1])
-    except ValueError:
-        return None
-    return ahead, behind
-
-
 def _base_name_rank(ref: str, default_name: str | None) -> int:
     """Tie-break preference for equally-near bases: lower is preferred.
 
@@ -250,9 +200,8 @@ def _branch_ahead_behind(
     """One-shot ``(ref, ahead, behind)`` for every candidate branch, or None.
 
     Uses ``for-each-ref``'s ``ahead-behind:HEAD`` token (git >= 2.41) to get
-    every branch's divergence in one subprocess instead of a ``rev-list`` probe
-    each. None when the token is unsupported, so the caller can fall back to
-    per-ref probing. ``ahead``/``behind`` match :func:`_ahead_behind`.
+    every branch's divergence in one subprocess. None when the token is
+    unsupported (git < 2.41) or git fails.
     """
     out = _git_try(
         repo_path,
@@ -281,8 +230,6 @@ def _branch_ahead_behind(
             ref_only, head_only = int(parts[0]), int(parts[1])
         except ValueError:
             continue
-        # `ahead-behind:HEAD` prints "<ref-ahead-of-HEAD> <HEAD-ahead-of-ref>",
-        # i.e. ref-only then HEAD-only — our (ahead=HEAD-only, behind=ref-only).
         rows.append((ref, head_only, ref_only))
         if len(rows) >= _MAX_ENUMERATED_BRANCHES:
             break
@@ -313,11 +260,7 @@ def _nearest_fork_parent(
     default_name = get_default_branch(repo_path)
     rows = _branch_ahead_behind(repo_path, current_branch)
     if rows is None:
-        rows = [
-            (ref, ahead_behind[0], ahead_behind[1])
-            for ref in _list_branch_refs(repo_path, current_branch)
-            if (ahead_behind := _ahead_behind(repo_path, ref)) is not None
-        ]
+        return None
     candidates = {ref: behind for ref, ahead, behind in rows if ahead > 0}
     if not candidates:
         return None
@@ -439,8 +382,6 @@ def branch_content_id(
     None (no git failure surfaced) on an empty range, a range over
     ``max_commits``, or any git error — callers treat it as "no match".
     """
-    # Counted --no-merges so a merge-heavy branch doesn't trip the cap on
-    # commits that carry no message of their own.
     count = _count_range(repo_path, f"{base_ref}..HEAD", no_merges=True)
     if not count or count > max_commits:
         return None
@@ -467,9 +408,6 @@ def branch_content_id(
     if messages is None:
         return None
     payload = _normalize_diff_position(diff) + "\0" + messages
-    # surrogateescape both ways: git calls any NUL-free file text, so a latin-1
-    # source file puts undecodable bytes in the diff. Round-tripping them keeps
-    # the fingerprint lossless where a replacement char would collide.
     return hashlib.sha256(payload.encode("utf-8", "surrogateescape")).hexdigest()
 
 
@@ -572,7 +510,7 @@ def get_branch_churn_subjects(
     for commit in commits:
         ranges = _commit_preimage_ranges(repo_path, commit)
         if not ranges:
-            continue  # parse failure or pure-addition commit → not churn
+            continue
         branch_local = True
         for file, start, count in ranges:
             shas = _blame_introducers(repo_path, f"{commit}^", file, start, count)

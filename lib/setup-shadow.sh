@@ -17,38 +17,47 @@ _setup_check_shadow() {
   _setup_check_shadow_pyx uv "tool list" "tool uninstall"
 }
 
-# pipx- or uv-tool-managed waxmard-git-ai. $1 = tool, $2 = list args, $3 =
-# uninstall args (run as "$tool $3 waxmard-git-ai").
-_setup_check_shadow_pyx() {
-  local tool="$1" list_args="$2" uninstall_args="$3" ans
-  command -v "$tool" >/dev/null 2>&1 || return 0
-  # shellcheck disable=SC2086  # word-splitting the subcommand args is intended
-  "$tool" $list_args 2>/dev/null | grep -qw waxmard-git-ai || return 0
-
-  printf 'Heads up: a %s-managed git-ai is also installed (waxmard-git-ai).\n' "$tool"
-  _setup_read ans "  Remove it with \"$tool $uninstall_args waxmard-git-ai\"? [y/N]: "
+# _setup_offer_shadow_removal WHAT CMD [ARG...]
+# Ask to run CMD (shown verbatim) and report the outcome. WHAT names the
+# shadowing copy in the "left as-is" PATH hint.
+_setup_offer_shadow_removal() {
+  local what="$1" ans
+  shift
+  _setup_read ans "  Remove it with \"$*\"? [y/N]: "
   case "$ans" in
     y | Y | yes | Yes)
-      # shellcheck disable=SC2086
-      if "$tool" $uninstall_args waxmard-git-ai; then
+      if "$@"; then
         printf '  Removed. Re-open your shell so PATH re-resolves git-ai.\n\n'
       else
         printf '  Removal failed — remove it manually.\n\n'
       fi
       ;;
-    *) printf '  Left as-is. Ensure ~/.local/bin precedes it on PATH.\n\n' ;;
+    *) printf '  Left as-is. Ensure ~/.local/bin precedes %s on PATH.\n\n' "$what" ;;
   esac
 }
 
-# A stale `waxmard-git-ai` npm global.
+# pipx- or uv-tool-managed waxmard-git-ai. $1 = tool, $2 = list args, $3 =
+# uninstall args (run as "$tool $3 waxmard-git-ai").
+_setup_check_shadow_pyx() {
+  local tool="$1" list_args="$2" uninstall_args="$3"
+  command -v "$tool" >/dev/null 2>&1 || return 0
+  # shellcheck disable=SC2086  # word-splitting the subcommand args is intended
+  "$tool" $list_args 2>/dev/null | grep -qw waxmard-git-ai || return 0
+
+  printf 'Heads up: a %s-managed git-ai is also installed (waxmard-git-ai).\n' "$tool"
+  # shellcheck disable=SC2086
+  _setup_offer_shadow_removal it "$tool" $uninstall_args waxmard-git-ai
+}
+
+# A stale @waxmard/git-ai npm global.
 _setup_check_shadow_npm() {
   command -v npm >/dev/null 2>&1 || return 0
   local groot
   groot=$(npm root -g 2>/dev/null) || return 0
-  [[ -n "$groot" && -d "$groot/waxmard-git-ai" ]] || return 0
+  [[ -n "$groot" && -d "$groot/@waxmard/git-ai" ]] || return 0
 
   printf 'Heads up: an npm-global git-ai is also installed:\n'
-  printf '  %s\n' "$groot/waxmard-git-ai"
+  printf '  %s\n' "$groot/@waxmard/git-ai"
 
   # Note when that npm copy is what PATH actually resolves (i.e. it shadows the
   # make-install symlink). npm's bin dir is $(npm prefix -g)/bin.
@@ -59,16 +68,5 @@ _setup_check_shadow_npm() {
     printf '  It currently shadows this install on your PATH.\n'
   fi
 
-  local ans
-  _setup_read ans '  Remove it with "npm rm -g waxmard-git-ai"? [y/N]: '
-  case "$ans" in
-    y | Y | yes | Yes)
-      if npm rm -g waxmard-git-ai; then
-        printf '  Removed. Re-open your shell so PATH re-resolves git-ai.\n\n'
-      else
-        printf '  npm rm failed — remove it manually.\n\n'
-      fi
-      ;;
-    *) printf '  Left as-is. Ensure ~/.local/bin precedes the npm bin on PATH.\n\n' ;;
-  esac
+  _setup_offer_shadow_removal 'the npm bin' npm rm -g @waxmard/git-ai
 }

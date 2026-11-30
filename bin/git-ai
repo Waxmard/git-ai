@@ -168,6 +168,7 @@ cmd_commit() {
       PROVIDER="$PICKED"
     fi
   fi
+  die_if_provider_disabled "$PROVIDER"
   provider_is_valid "$PROVIDER" || die "unknown auth method: $PROVIDER"
 
   if [[ "$PROVIDER" == "last" ]]; then
@@ -246,6 +247,7 @@ cmd_pr() {
         # (message reuse) and must still be rejected here, not run as a
         # provider.
         local cand_provider="${1%%:*}"
+        die_if_provider_disabled "$cand_provider"
         if [[ "$cand_provider" != last ]] && provider_is_valid "$cand_provider"; then
           PROVIDER="$cand_provider"
           if [[ "$1" == *:* ]]; then
@@ -282,6 +284,7 @@ cmd_pr() {
       PROVIDER="$PICKED"
     fi
   fi
+  die_if_provider_disabled "$PROVIDER"
 
   git rev-parse --git-dir >/dev/null 2>&1 || die "not inside a git repository"
   local GIT_DIR
@@ -309,8 +312,8 @@ cmd_pr() {
       die "failed to prepare PR context"
     }
   printf '%s\n' "$PREP_OUTPUT" >"$PREP_FILE"
-  # Variables set by sourced prep file (BASE_BRANCH/INPUT_BASE consumed but not referenced directly)
-  local CURRENT_BRANCH HEAD_SHA EXISTING_PR COMMIT_LOG DIFF DIFF_STAT RELEASE_CONTEXT CONTENT_ID DIFF_SCOPE NO_CHANGES CHURN_SUBJECTS WARNINGS
+  # Variables set by the sourced prep file
+  local CURRENT_BRANCH HEAD_SHA EXISTING_PR CONTENT_ID NO_CHANGES WARNINGS PROMPT INPUT
   # shellcheck disable=SC1090
   source "$PREP_FILE"
   rm -f "$PREP_FILE"
@@ -327,40 +330,6 @@ cmd_pr() {
     printf '%s\n' "$EXISTING_PR"
     return 0
   fi
-
-  local PROMPT PROMPT_FILE INPUT DIFF_FILE LOG_FILE STAT_FILE RELEASE_FILE EXISTING_FILE CHURN_FILE
-  # shellcheck disable=SC2016
-  _rm_on_exit 'rm -f "$PROMPT_FILE" "$DIFF_FILE" "$LOG_FILE" "$STAT_FILE" "$RELEASE_FILE" "$EXISTING_FILE" "$CHURN_FILE"'
-  PROMPT_FILE=$(mktemp) || die "failed to allocate temp file"
-  DIFF_FILE=$(mktemp) || die "failed to allocate temp file"
-  LOG_FILE=$(mktemp) || die "failed to allocate temp file"
-  STAT_FILE=$(mktemp) || die "failed to allocate temp file"
-  RELEASE_FILE=$(mktemp) || die "failed to allocate temp file"
-  EXISTING_FILE=$(mktemp) || die "failed to allocate temp file"
-  CHURN_FILE=$(mktemp) || die "failed to allocate temp file"
-  printf '%s' "$DIFF" >"$DIFF_FILE"
-  printf '%s' "$COMMIT_LOG" >"$LOG_FILE"
-  printf '%s' "$DIFF_STAT" >"$STAT_FILE"
-  printf '%s' "$RELEASE_CONTEXT" >"$RELEASE_FILE"
-  printf '%s' "$EXISTING_PR" >"$EXISTING_FILE"
-  printf '%s' "$CHURN_SUBJECTS" >"$CHURN_FILE"
-  local PR_REPO_ROOT
-  PR_REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || PR_REPO_ROOT="."
-  INPUT=$("${GIT_AI_PYTHON:-python3}" "${GIT_AI_PKG_DIR}/_pr_repo_cli.py" build-prompt \
-    --repo-path "$PR_REPO_ROOT" \
-    --prompt-file "$PROMPT_FILE" \
-    --diff-file "$DIFF_FILE" \
-    --commit-log-file "$LOG_FILE" \
-    --diff-stat-file "$STAT_FILE" \
-    --release-context-file "$RELEASE_FILE" \
-    --existing-pr-file "$EXISTING_FILE" \
-    --churn-subjects-file "$CHURN_FILE" \
-    --diff-scope "$DIFF_SCOPE") || {
-      die "failed to build PR prompt"
-    }
-  PROMPT=$(<"$PROMPT_FILE")
-  rm -f "$PROMPT_FILE" "$DIFF_FILE" "$LOG_FILE" "$STAT_FILE" "$RELEASE_FILE" "$EXISTING_FILE" "$CHURN_FILE"
-  trap - EXIT HUP
 
   if [[ -n "${EXISTING_PR:-}" && -n "${CURRENT_BRANCH:-}" ]]; then
     echo "git-ai: updating existing PR draft for ${CURRENT_BRANCH} (use --fresh to regenerate)" >&2
@@ -383,6 +352,7 @@ cmd_providers() {
 }
 
 cmd_models() {
+  die_if_provider_disabled "${1:-}"
   list_models "${1:-}" "${2:-commit}"
 }
 

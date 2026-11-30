@@ -54,6 +54,12 @@ teardown() {
   assert_line '[vertex-gemini]'
 }
 
+@test "conf_remove_section: undoes conf_add_section byte for byte" {
+  conf_add_section gemini-api gemini-3.1-pro-preview <"$FIXTURE" |
+    conf_remove_section gemini-api >"${TEST_DIR}/out"
+  cmp "$FIXTURE" "${TEST_DIR}/out"
+}
+
 # --- conf_add_section ------------------------------------------------------
 
 @test "conf_add_section: appends a new provider, preserves the rest" {

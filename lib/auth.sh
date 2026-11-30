@@ -1,6 +1,17 @@
 #!/bin/bash
 # auth.sh - provider auth, key resolution, provider metadata (sourced via lib/ai-common.sh).
 
+# Every provider, in setup-wizard order by strength of intent signal: an
+# installed CLI or a configured gcloud project is a deliberate act, while an
+# exported API key can be stray spillover from another project. The setup fast
+# path seeds the per-repo default from the FIRST ready provider in this order,
+# so a stray key must never outrank a deliberate install. `vertex` is the one
+# user-facing Vertex AI entry and stands for vertex-gemini and vertex-anthropic.
+# Disabling a provider moves it to GIT_AI_DISABLED_PROVIDERS with a reason arm
+# in die_if_provider_disabled; nothing else lists providers.
+GIT_AI_PROVIDERS=(claude-code codex vertex gemini-api anthropic-api openai-api)
+GIT_AI_DISABLED_PROVIDERS=(antigravity)
+
 # resolve_api_key SERVICE ENVVAR
 # Resolve a provider API key, first hit wins: the named env var, then the OS
 # secret store keyed on SERVICE (macOS Keychain, libsecret, pass, KDE Wallet).
@@ -304,14 +315,34 @@ provider_is_valid() {
   # Profile-qualified tokens (base@profile) are only valid for vertex providers,
   # which are the only ones that read per-profile account/project config.
   case $1 in
-    *@*)
-      case ${1%%@*} in
-        vertex-gemini|vertex-anthropic) return 0 ;;
-        *) return 1 ;;
-      esac
-      ;;
-    vertex-gemini|vertex-anthropic|gemini-api|antigravity|claude-code|anthropic-api|openai-api|codex|last) return 0 ;;
-    *) return 1 ;;
+    vertex-gemini|vertex-anthropic|vertex-gemini@*|vertex-anthropic@*|last) return 0 ;;
+    vertex|*@*) return 1 ;;
+  esac
+  local p
+  for p in "${GIT_AI_PROVIDERS[@]}"; do
+    [[ $p == "$1" ]] && return 0
+  done
+  return 1
+}
+
+# provider_is_disabled PROVIDER
+# True when PROVIDER is listed in GIT_AI_DISABLED_PROVIDERS.
+provider_is_disabled() {
+  local p
+  for p in "${GIT_AI_DISABLED_PROVIDERS[@]}"; do
+    [[ $p == "$1" ]] && return 0
+  done
+  return 1
+}
+
+# die_if_provider_disabled PROVIDER
+# Dies with the reason when PROVIDER ships switched off. antigravity: Google's
+# FAQ bars third-party applications from running agy on consumer plans.
+die_if_provider_disabled() {
+  provider_is_disabled "$1" || return 0
+  case $1 in
+    antigravity)
+      die "antigravity is disabled: Google's terms do not let a third-party application run the Antigravity CLI on a consumer plan (https://antigravity.google/docs/faq). Use gemini-api or vertex-gemini instead." ;;
   esac
 }
 

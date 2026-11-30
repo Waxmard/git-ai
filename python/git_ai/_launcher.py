@@ -26,14 +26,10 @@ def main() -> None:
         )
         sys.exit(1)
 
-    # Bash resolves prompts/CLIs/data files from this; its repo default
-    # (sibling python/git_ai) doesn't exist in the wheel layout. Always
-    # overrides a stale GIT_AI_PKG_DIR in the user's environment.
     env = dict(os.environ)
     env["GIT_AI_PKG_DIR"] = str(pkg_dir)
 
-    # Trusted exec: `bash` off PATH, args as a list, no shell interpolation.
-    os.execvpe("bash", ["bash", str(cli), *sys.argv[1:]], env)  # noqa: S606
+    os.execvpe("bash", ["bash", str(cli), *sys.argv[1:]], env)
 
 
 if __name__ == "__main__":
