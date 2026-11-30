@@ -37,8 +37,7 @@ def _cmd_prepare(args: argparse.Namespace) -> int:
             diff_stat=context.diff_stat,
             release_context=context.release_context,
             existing_pr=existing_pr,
-            churn_subjects={s.strip() for s in context.churn_subjects if s.strip()}
-            or None,
+            churn_subjects=set(context.churn_subjects),
             repo_guidance=load_repo_instructions(get_repo_root(args.repo_path)),
             diff_scope=context.diff_scope,
         )
