@@ -289,7 +289,7 @@ EOF
 }
 
 @test "_setup_choose_vertex_projects: attaching a project keeps the one already configured" {
-  printf '[vertex]\nproject = old-proj\n\n[vertex-gemini]\ngemini-3.5-flash\n' >"$CONF"
+  printf '[vertex-gemini@old-proj]\ngemini-3.5-flash\n' >"$CONF"
   local stub; stub="$(mktemp -d)"
   printf '#!/bin/sh\nexit 1\n' >"${stub}/gcloud"  # free-text fallback path
   chmod +x "${stub}/gcloud"
@@ -306,13 +306,11 @@ EOF
   run cat "$CONF"
   assert_line "[vertex-gemini@old-proj]"
   assert_line "[vertex-gemini@new-proj]"
-  # The singular key drove the old expansion; the sections are the record now.
-  refute_line "project = old-proj"
 }
 
 # Numbered rows here are: 1) sentinel  2) a (current)  3) b (current)  4) custom.
 @test "_setup_change_vertex_projects: custom row replaces the current list" {
-  printf '[vertex]\nprojects = a, b\n' >"$CONF"
+  printf '[vertex-gemini@a]\n\n[vertex-gemini@b]\n' >"$CONF"
   local stub; stub="$(mktemp -d)"
   printf '#!/bin/sh\nexit 1\n' >"${stub}/gcloud"
   chmod +x "${stub}/gcloud"
@@ -330,7 +328,7 @@ EOF
   run cat "$CONF"
   assert_line "[vertex-gemini@c]"
   refute_line "[vertex-gemini@a]"
-  refute_line "projects = a, b"
+  refute_line "[vertex-gemini@b]"
 }
 
 @test "_setup_change_vertex_projects: cancelling keeps the current list" {
@@ -371,86 +369,7 @@ EOF
   assert_line "projects = a, b"
 }
 
-# --- per-project vertex models (normalization + scoped writes) ---
-
-@test "_setup_vertex_normalize: shared shape converts to per-project sections" {
-  cat >"$CONF" <<'EOF'
-[vertex]
-account  = me@acme.com
-projects = proj-a, proj-b
-
-[vertex-gemini]
-gemini-3.5-flash
-
-[vertex-anthropic]
-claude-sonnet-4-6
-EOF
-  local before; before="$(parse_user_options | sort)"
-  run _setup_vertex_normalize "$CONF"
-  assert_success
-  # The conversion must not change which provider:model combos exist.
-  assert_equal "$(parse_user_options | sort)" "$before"
-  run cat "$CONF"
-  assert_line "[vertex-gemini@proj-a]"
-  assert_line "[vertex-anthropic@proj-b]"
-  assert_line "account  = me@acme.com"
-  refute_line "[vertex-gemini]"
-  refute_line "projects = proj-a, proj-b"
-}
-
-@test "_setup_vertex_normalize: a space-separated projects list splits like parse_user_options" {
-  printf '[vertex]\nprojects = proj-a proj-b\n\n[vertex-gemini]\ngemini-y\n' >"$CONF"
-  local before; before="$(parse_user_options | sort)"
-  run _setup_vertex_normalize "$CONF"
-  assert_success
-  assert_equal "$(parse_user_options | sort)" "$before"
-  run cat "$CONF"
-  assert_line "[vertex-gemini@proj-a]"
-  assert_line "[vertex-gemini@proj-b]"
-}
-
-@test "_setup_vertex_normalize: a hybrid config folds base models into the explicit profile" {
-  cat >"$CONF" <<'EOF'
-[vertex]
-projects = proj-a, proj-b
-
-[vertex-gemini]
-gemini-base
-
-[vertex-gemini@proj-b]
-gemini-special
-EOF
-  local before; before="$(parse_user_options | sort)"
-  run _setup_vertex_normalize "$CONF"
-  assert_success
-  assert_equal "$(parse_user_options | sort)" "$before"
-  # The shared-only project gets a real section, and the explicit one absorbs
-  # what the base section used to expand into it.
-  run cat "$CONF"
-  assert_line "[vertex-gemini@proj-a]"
-  refute_line "[vertex-gemini]"
-  refute_line "projects = proj-a, proj-b"
-}
-
-@test "_setup_vertex_normalize: folding a hybrid makes a scoped unpin actually unpin" {
-  cat >"$CONF" <<'EOF'
-[vertex]
-projects = proj-a, proj-b
-
-[vertex-gemini]
-gemini-base
-
-[vertex-gemini@proj-b]
-gemini-special
-EOF
-  run _setup_write_vertex_models "$CONF" vertex@proj-b gemini-special
-  assert_success
-  run parse_user_options
-  assert_line "vertex-gemini@proj-b:gemini-special"
-  # Inherited through the base cross-product before the fold — must be gone now.
-  refute_line "vertex-gemini@proj-b:gemini-base"
-  assert_line "vertex-gemini@proj-a:gemini-base"
-}
+# --- per-project vertex models (scoped writes) ---
 
 @test "_setup_current_vertex_projects: unions section projects with the shared list" {
   cat >"$CONF" <<'EOF'
@@ -464,159 +383,6 @@ EOF
   assert_success
   assert_output --partial "proj-a"
   assert_output --partial "proj-b"
-}
-
-@test "_setup_vertex_normalize: an already-folded config is left alone" {
-  printf '[vertex-gemini@proj-a]\ngemini-y\n\n[vertex-anthropic@proj-a]\nclaude-x\n' >"$CONF"
-  local before; before="$(cat "$CONF")"
-  run _setup_vertex_normalize "$CONF"
-  assert_success
-  assert_output ""
-  assert_equal "$(cat "$CONF")" "$before"
-}
-
-@test "_setup_vertex_normalize: a base project= that would override a profile is removed" {
-  cat >"$CONF" <<'EOF'
-[vertex-gemini]
-project = wrong-proj
-
-[vertex-gemini@proj-a]
-gemini-y
-EOF
-  run _setup_vertex_normalize "$CONF"
-  assert_success
-  # Left in place it would win over the profile name for every gemini profile.
-  run vertex_resolve "vertex-gemini@proj-a" project
-  assert_output "proj-a"
-}
-
-@test "_setup_vertex_normalize: no project named anywhere leaves the file untouched" {
-  printf '[vertex-gemini]\ngemini-3.5-flash\n' >"$CONF"
-  local before; before="$(cat "$CONF")"
-  run _setup_vertex_normalize "$CONF"
-  assert_success
-  assert_equal "$(cat "$CONF")" "$before"
-}
-
-@test "_setup_vertex_normalize: base-section settings survive for profiles to inherit" {
-  cat >"$CONF" <<'EOF'
-[vertex]
-projects = proj-a
-
-[vertex-gemini]
-region = us-east5
-gemini-3.5-flash
-EOF
-  run _setup_vertex_normalize "$CONF"
-  assert_success
-  run vertex_resolve "vertex-gemini@proj-a" region
-  assert_output "us-east5"
-  # The project keys that drove the expansion are gone, so the profile name is
-  # the project — a leftover project= would override every profile.
-  run vertex_resolve "vertex-gemini@proj-a" project
-  assert_output "proj-a"
-}
-
-@test "_setup_vertex_normalize: a comment-only base section keeps its comment" {
-  cat >"$CONF" <<'EOF'
-[vertex]
-projects = proj-a
-
-[vertex-gemini]
-# cheapest model, keep this one first
-gemini-3.5-flash
-EOF
-  run _setup_vertex_normalize "$CONF"
-  assert_success
-  run cat "$CONF"
-  assert_line "[vertex-gemini]"
-  assert_line "# cheapest model, keep this one first"
-  # The base section keeps its comment but loses its model to the new profile.
-  [ "$(printf '%s\n' "$output" | sed -n '/^\[vertex-gemini\]$/,/^\[/p' | grep -c '^gemini-3.5-flash$')" -eq 0 ]
-  assert_line "[vertex-gemini@proj-a]"
-  [ "$(grep -c '^gemini-3.5-flash$' <<<"$output")" -eq 1 ]
-}
-
-@test "_setup_vertex_normalize: a base section with neither settings nor comments is dropped" {
-  printf '[vertex]\nprojects = proj-a\n\n[vertex-gemini]\ngemini-3.5-flash\n' >"$CONF"
-  run _setup_vertex_normalize "$CONF"
-  assert_success
-  run cat "$CONF"
-  refute_line "[vertex-gemini]"
-}
-
-@test "_setup_vertex_normalize: a singular [vertex] project= keeps the base pins" {
-  printf '[vertex]\nproject = proj-a\n\n[vertex-gemini]\ngemini-x\n\n[vertex-anthropic]\nclaude-x\n' >"$CONF"
-  run _setup_vertex_normalize "$CONF"
-  assert_success
-  # Only `projects =` expands the base sections, so the fold has to copy the
-  # literal models — reading them back out of parse_user_options finds nothing.
-  run parse_user_options
-  assert_line "vertex-gemini@proj-a:gemini-x"
-  assert_line "vertex-anthropic@proj-a:claude-x"
-}
-
-@test "_setup_vertex_normalize: a base-section project= keeps the base pins" {
-  printf '[vertex-anthropic]\nproject = acme-prod\nregion = us-east5\nclaude-x\n' >"$CONF"
-  run _setup_vertex_normalize "$CONF"
-  assert_success
-  run parse_user_options
-  assert_line "vertex-anthropic@acme-prod:claude-x"
-  run vertex_resolve "vertex-anthropic@acme-prod" region
-  assert_output "us-east5"
-}
-
-@test "_setup_vertex_normalize: base pins with no project of their own are left alone" {
-  printf '[vertex-gemini]\ngemini-base\n\n[vertex-gemini@p1]\ngemini-p1\n' >"$CONF"
-  local before; before="$(cat "$CONF")"
-  run _setup_vertex_normalize "$CONF"
-  assert_success
-  # Nothing names a project for the base section, so its models still resolve
-  # theirs from the environment — folding them into p1 would be a guess.
-  assert_equal "$(cat "$CONF")" "$before"
-}
-
-@test "_setup_vertex_normalize: an overlapping base pin is not duplicated in the profile" {
-  printf '[vertex]\nproject = proj-a\n\n[vertex-gemini]\ngemini-x\n\n[vertex-gemini@proj-a]\ngemini-x\ngemini-y\n' >"$CONF"
-  run _setup_vertex_normalize "$CONF"
-  assert_success
-  run cat "$CONF"
-  [ "$(grep -c '^gemini-x$' <<<"$output")" -eq 1 ]
-  assert_line "gemini-y"
-}
-
-@test "_setup_vertex_normalize: base sections naming different projects each keep their pins" {
-  printf '[vertex-anthropic]\nproject = proj-a\nclaude-x\n\n[vertex-gemini]\nproject = proj-b\ngemini-y\n' >"$CONF"
-  run _setup_vertex_normalize "$CONF"
-  assert_success
-  # Stopping at the first project drops the other's section — and its pins with
-  # it, since the fold then finds no target to copy them to.
-  run parse_user_options
-  assert_line "vertex-anthropic@proj-a:claude-x"
-  assert_line "vertex-gemini@proj-b:gemini-y"
-}
-
-@test "_setup_vertex_normalize: a fold that would drop a pin restores the file" {
-  printf '[vertex]\nprojects = proj-a\n\n[vertex-gemini]\ngemini-x\n' >"$CONF"
-  local before; before="$(cat "$CONF")"
-  _setup_vertex_fold() { printf '[vertex-gemini@proj-a]\n' >"$1"; }
-  run _setup_vertex_normalize "$CONF"
-  assert_failure
-  assert_output --partial "gemini-x"
-  assert_equal "$(cat "$CONF")" "$before"
-}
-
-@test "_setup_vertex_normalize: an aliased project keeps the base pins it expanded" {
-  printf '[vertex]\nprojects = real-prod, sandbox\n\n[vertex-gemini]\ngemini-base\n\n[vertex-gemini@alias]\nproject = real-prod\ngemini-alias\n' >"$CONF"
-  run _setup_vertex_normalize "$CONF"
-  assert_success
-  # parse_user_options keyed the expansion under real-prod, but the pins now
-  # live at the alias addressing it — reading only @alias would drop them, and
-  # the loss guard would miss it since sandbox still pins the same id.
-  run parse_user_options
-  assert_line "vertex-gemini@alias:gemini-base"
-  assert_line "vertex-gemini@alias:gemini-alias"
-  assert_line "vertex-gemini@sandbox:gemini-base"
 }
 
 @test "_setup_write_vertex_models: a new family section inherits the sibling's alias" {
@@ -637,34 +403,17 @@ EOF
   assert_output "acme"
 }
 
-@test "_setup_write_vertex_models: a refused fold aborts scoped and bulk writes" {
+@test "_setup_write_vertex_models: the older shared layout is refused and left untouched" {
   printf '[vertex]\nprojects = proj-a\n\n[vertex-gemini]\ngemini-x\n' >"$CONF"
   local before; before="$(cat "$CONF")"
-  _setup_vertex_fold() { printf '[vertex-gemini@proj-a]\n' >"$1"; }
-  # Written over the shared shape, the pin would land on proj-a while gemini-x
-  # kept expanding across every project — the unpin the scope was asked for.
   run _setup_write_vertex_models "$CONF" "vertex@proj-a" gemini-y
   assert_failure
+  assert_output --partial "older shared layout"
   assert_equal "$(cat "$CONF")" "$before"
   run _setup_write_vertex_models "$CONF" vertex gemini-y
   assert_failure
+  assert_output --partial "older shared layout"
   assert_equal "$(cat "$CONF")" "$before"
-}
-
-@test "_setup_vertex_normalize: a profile losing an inherited project is named on stderr" {
-  printf '[vertex-gemini]\nproject = real-prod\n\n[vertex-gemini@alias]\ngemini-x\n' >"$CONF"
-  run _setup_vertex_normalize "$CONF"
-  assert_success
-  assert_output --partial "no longer inherits project = real-prod"
-}
-
-@test "_setup_vertex_normalize: a project already addressed by an alias gets no second section" {
-  printf '[vertex]\nprojects = real-prod\n\n[vertex-gemini@alias]\nproject = real-prod\ngemini-x\n' >"$CONF"
-  run _setup_vertex_normalize "$CONF"
-  assert_success
-  run cat "$CONF"
-  refute_line "[vertex-gemini@real-prod]"
-  assert_line "[vertex-gemini@alias]"
 }
 
 @test "_setup_vertex_resolved_project: falls back to the profile name with no override" {
@@ -742,10 +491,10 @@ EOF
 
 @test "_setup_write_vertex_models: a project scope leaves its siblings alone" {
   cat >"$CONF" <<'EOF'
-[vertex]
-projects = proj-a, proj-b
+[vertex-gemini@proj-a]
+gemini-3.5-flash
 
-[vertex-gemini]
+[vertex-gemini@proj-b]
 gemini-3.5-flash
 EOF
   run _setup_write_vertex_models "$CONF" "vertex@proj-b" gemini-3.1-pro-preview
@@ -767,21 +516,25 @@ EOF
   refute_line "vertex-gemini@proj-a:old"
 }
 
-@test "_setup_write_vertex_models: bulk replacement normalizes mixed legacy sections" {
-  cat >"$CONF" <<'EOF'
-[vertex]
-projects = proj-a, proj-b
-
-[vertex-gemini]
-gemini-old
-
-[vertex-gemini@proj-a]
-gemini-explicit
-EOF
-  run _setup_write_vertex_models "$CONF" vertex gemini-new
+@test "_setup_vertex_assist: a typed project takes over the base-section pins" {
+  printf '[vertex-gemini]\ngemini-x\n\n[vertex-anthropic]\nclaude-x\n' >"$CONF"
+  local stub; stub="$(mktemp -d)"
+  printf '#!/bin/sh\nexit 1\n' >"${stub}/gcloud"
+  chmod +x "${stub}/gcloud"
+  run env -u GOOGLE_VERTEX_PROJECT -u GOOGLE_CLOUD_PROJECT bash -c '
+    export PATH="'"${stub}"':$PATH"
+    source "'"${REPO_ROOT}"'/lib/ai-common.sh"
+    source "'"${REPO_ROOT}"'/bin/git-ai"
+    _vertex_has_auth() { return 0; }
+    _gcloud_active_project() { :; }
+    printf "proj-x\n\n\n" | _setup_vertex_assist vertex "'"$CONF"'"
+  '
+  rm -rf "$stub"
   assert_success
   run parse_user_options
-  assert_output $'vertex-gemini@proj-a:gemini-new\nvertex-gemini@proj-b:gemini-new'
+  assert_line "vertex-gemini@proj-x:gemini-x"
+  assert_line "vertex-anthropic@proj-x:claude-x"
+  refute_line "vertex-gemini:gemini-x"
 }
 
 @test "_setup_change_models: accepting the bulk union applies it to every project" {
@@ -919,13 +672,7 @@ _models_env() {
 }
 
 @test "_setup_change_models: a project scope repins only that project" {
-  cat >"$CONF" <<'EOF'
-[vertex]
-projects = proj-a, proj-b
-
-[vertex-gemini]
-gemini-y
-EOF
+  printf '[vertex-gemini@proj-a]\ngemini-y\n\n[vertex-gemini@proj-b]\ngemini-y\n' >"$CONF"
   run bash -c '
     source "'"${REPO_ROOT}"'/lib/ai-common.sh"
     source "'"${REPO_ROOT}"'/bin/git-ai"
@@ -1152,14 +899,11 @@ b|b"
 
 @test "_setup_action_add: re-adding vertex attaches a project inheriting the current pins" {
   cat >"$CONF" <<'EOF'
-[vertex-anthropic]
+[vertex-anthropic@old-proj]
 claude-sonnet-5
 
-[vertex-gemini]
+[vertex-gemini@old-proj]
 gemini-3.6-flash
-
-[vertex]
-projects = old-proj
 EOF
   local stub; stub="$(mktemp -d)"
   printf '#!/bin/sh\nexit 1\n' >"${stub}/gcloud"
@@ -1178,12 +922,10 @@ EOF
   assert_output --partial "Added vertex project(s): new-proj"
   assert_output --partial "Starting from the models pinned on your other projects."
   run cat "$CONF"
-  # Both projects keep the pins the base sections used to expand into.
   assert_line "[vertex-anthropic@old-proj]"
   assert_line "[vertex-gemini@new-proj]"
   [ "$(grep -c '^claude-sonnet-5$' <<<"$output")" -eq 2 ]
   [ "$(grep -c '^gemini-3.6-flash$' <<<"$output")" -eq 2 ]
-  refute_line "projects = old-proj"
 }
 
 # --- GCP project discovery / picking ---
@@ -1239,7 +981,7 @@ SH
 }
 
 @test "_setup_change_vertex_projects: the custom row accepts an unlistable project id" {
-  printf '[vertex]\nprojects = a\n' >"$CONF"
+  printf '[vertex-gemini@a]\n\n[vertex-anthropic@a]\n' >"$CONF"
   local stub; stub="$(mktemp -d)"
   printf '#!/bin/sh\nexit 1\n' >"${stub}/gcloud"
   # Only the project picker is answered; the model prompt that follows a newly

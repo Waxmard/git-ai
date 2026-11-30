@@ -238,11 +238,7 @@ def build_mr_prompt(
     if diff_stat is None:
         diff_stat = derive_diff_stat(diff)
     diff = _omit_large_file_diffs(diff)
-    if not diff.strip() and not diff_stat.strip():
-        raise ValueError("diff and diff_stat are empty")
     _check_diff_size(diff)
-    if release_context is None:
-        release_context = DEFAULT_RELEASE_CONTEXT
 
     prompt_name, user_input = build_mr_prompt_input(
         diff=diff,

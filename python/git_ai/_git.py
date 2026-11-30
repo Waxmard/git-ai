@@ -16,6 +16,7 @@ _CONVENTIONAL_TYPES = frozenset(
 DEFAULT_RELEASE_CONTEXT = (
     "Release context: no release tags found — treat all changes as unreleased"
 )
+COMMIT_LOG_PREFIX = "GITAI_COMMIT "
 LOCKFILE_DIFF_LIMIT_BYTES = 25_000
 FILE_DIFF_LIMIT_BYTES = 50_000
 
@@ -260,7 +261,7 @@ def get_commit_log(repo_path: str | Path, base_branch: str) -> str:
         repo_path,
         "log",
         "--no-merges",
-        "--format=GITAI_COMMIT %s%n%b",
+        f"--format={COMMIT_LOG_PREFIX}%s%n%b",
         f"{base_branch}..HEAD",
     )
 
@@ -331,9 +332,9 @@ def count_conventional_commits(log: str) -> tuple[int, int]:
     conventional = 0
     total = 0
     for line in log.splitlines():
-        if not line.startswith("GITAI_COMMIT "):
+        if not line.startswith(COMMIT_LOG_PREFIX):
             continue
-        msg = line[len("GITAI_COMMIT ") :]
+        msg = line.removeprefix(COMMIT_LOG_PREFIX)
         type_match = re.match(r"^([a-z]+)[!(:]", msg)
         total += 1
         if type_match and type_match.group(1) in _CONVENTIONAL_TYPES:
@@ -345,7 +346,7 @@ def format_commit_log(commits: Iterable[tuple[str, str]]) -> str:
     """Build a log matching `git log --format=GITAI_COMMIT %s%n%b`."""
     parts: list[str] = []
     for subject, body in commits:
-        parts.append(f"GITAI_COMMIT {subject}")
+        parts.append(f"{COMMIT_LOG_PREFIX}{subject}")
         if body:
             parts.append(body)
     if not parts:

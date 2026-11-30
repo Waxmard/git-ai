@@ -46,7 +46,7 @@ install: hooks
 	@echo "Installed git-ai to $(PREFIX)"
 	@resolved=$$(command -v git-ai 2>/dev/null); \
 	npmdupe=""; \
-	if command -v npm >/dev/null 2>&1 && [ -d "$$(npm root -g 2>/dev/null)/waxmard-git-ai" ]; then \
+	if command -v npm >/dev/null 2>&1 && [ -d "$$(npm root -g 2>/dev/null)/@waxmard/git-ai" ]; then \
 		npmdupe=1; \
 	fi; \
 	if [ -n "$$resolved" ] && [ "$$resolved" != "$(PREFIX)/bin/git-ai" ]; then \
@@ -54,15 +54,15 @@ install: hooks
 		echo "WARNING: another git-ai shadows this install on your PATH:"; \
 		echo "  PATH resolves:  $$resolved"; \
 		echo "  just installed: $(PREFIX)/bin/git-ai"; \
-		echo "  Remove the other (e.g. npm rm -g waxmard-git-ai) or put $(PREFIX)/bin first on PATH."; \
+		echo "  Remove the other (e.g. npm rm -g @waxmard/git-ai) or put $(PREFIX)/bin first on PATH."; \
 		echo "  Then open a new shell, or refresh the command cache in this one:"; \
 		echo "    bash:  hash -r"; \
 		echo "    zsh:   rehash"; \
 	elif [ -n "$$npmdupe" ]; then \
 		echo ""; \
-		echo "WARNING: a waxmard-git-ai npm global is also installed (npm root -g)."; \
+		echo "WARNING: a @waxmard/git-ai npm global is also installed (npm root -g)."; \
 		echo "  This symlink wins on PATH here, but the npm copy may shadow git-ai in other shells."; \
-		echo "  Remove it with: npm rm -g waxmard-git-ai"; \
+		echo "  Remove it with: npm rm -g @waxmard/git-ai"; \
 	else \
 		echo "  If your shell still runs an old git-ai, open a new shell or refresh its command cache:"; \
 		echo "    bash:  hash -r"; \

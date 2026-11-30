@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Literal
 
 from ._git import (
+    COMMIT_LOG_PREFIX,
     DEFAULT_RELEASE_CONTEXT,
     count_conventional_commits,
     derive_diff_stat,
@@ -66,8 +67,7 @@ def build_mr_prompt_input(
             )
     else:
         clean_log = "\n".join(
-            line[len("GITAI_COMMIT ") :] if line.startswith("GITAI_COMMIT ") else line
-            for line in log.splitlines()
+            line.removeprefix(COMMIT_LOG_PREFIX) for line in log.splitlines()
         )
         log_block = (
             f"<commit_log>\n{clean_log}\n</commit_log>\n" if clean_log.strip() else ""

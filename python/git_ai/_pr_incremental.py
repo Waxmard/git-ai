@@ -5,7 +5,7 @@ from __future__ import annotations
 import shutil
 import subprocess
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from ._git import (
@@ -50,31 +50,34 @@ class RepoPrContext:
     diff_scope: DiffScope = "since_existing"
 
 
+def _read_cache(
+    git_dir: str | Path, branch_name: str, base_branch: str, name: str
+) -> str | None:
+    path = branch_cache_dir(git_dir, branch_name, base_branch) / name
+    if not path.is_file():
+        return None
+    return path.read_text(encoding="utf-8")
+
+
 def load_cached_pr(
     git_dir: str | Path, branch_name: str, base_branch: str
 ) -> str | None:
-    path = branch_cache_dir(git_dir, branch_name, base_branch) / "last-output"
-    if not path.is_file():
-        return None
-    return path.read_text(encoding="utf-8").rstrip("\n")
+    text = _read_cache(git_dir, branch_name, base_branch, "last-output")
+    return None if text is None else text.rstrip("\n")
 
 
 def load_cached_pr_sha(
     git_dir: str | Path, branch_name: str, base_branch: str
 ) -> str | None:
-    path = branch_cache_dir(git_dir, branch_name, base_branch) / "last-head-sha"
-    if not path.is_file():
-        return None
-    return path.read_text(encoding="utf-8").strip() or None
+    text = _read_cache(git_dir, branch_name, base_branch, "last-head-sha")
+    return (text or "").strip() or None
 
 
 def load_cached_content_id(
     git_dir: str | Path, branch_name: str, base_branch: str
 ) -> str | None:
-    path = branch_cache_dir(git_dir, branch_name, base_branch) / "last-content-id"
-    if not path.is_file():
-        return None
-    return path.read_text(encoding="utf-8").strip() or None
+    text = _read_cache(git_dir, branch_name, base_branch, "last-content-id")
+    return (text or "").strip() or None
 
 
 def save_cached_pr(
@@ -277,6 +280,20 @@ def prepare_repo_pr_context(
 
     content_id: str | None = None
     warnings: list[str] = []
+    context = RepoPrContext(
+        base_branch=base_branch,
+        current_branch=current_branch,
+        head_sha=head_sha,
+        input_base=input_base,
+        existing_pr=effective_existing,
+        commit_log="",
+        diff="",
+        diff_stat="",
+        release_context=get_mr_release_context(repo_path),
+        diff_scope=diff_scope,
+        no_changes=True,
+        warnings=warnings,
+    )
     if history_rewritten:
         content_id, warning, rewritten_unchanged = _rewritten_cache_check(
             repo_path,
@@ -297,38 +314,11 @@ def prepare_repo_pr_context(
                     head_sha,
                     content_id,
                 )
-            return RepoPrContext(
-                base_branch=base_branch,
-                current_branch=current_branch,
-                head_sha=head_sha,
-                input_base=input_base,
-                existing_pr=effective_existing,
-                commit_log="",
-                diff="",
-                diff_stat="",
-                release_context=get_mr_release_context(repo_path),
-                content_id=content_id,
-                diff_scope=diff_scope,
-                no_changes=True,
-                warnings=warnings,
-            )
+            return replace(context, content_id=content_id)
 
     commit_log = get_commit_log(repo_path, diff_ref)
     if input_base != base_branch and effective_existing and not commit_log.strip():
-        return RepoPrContext(
-            base_branch=base_branch,
-            current_branch=current_branch,
-            head_sha=head_sha,
-            input_base=input_base,
-            existing_pr=effective_existing,
-            commit_log="",
-            diff="",
-            diff_stat="",
-            release_context=get_mr_release_context(repo_path),
-            content_id=content_id,
-            diff_scope=diff_scope,
-            no_changes=True,
-        )
+        return replace(context, content_id=content_id)
 
     if input_base == base_branch and not commit_log.strip():
         raise RuntimeError(f"No commits ahead of {base_branch}")
@@ -350,18 +340,12 @@ def prepare_repo_pr_context(
         warnings.append("detached HEAD: PR caching is disabled for this run.")
     if three_dot:
         warnings.extend(base_warnings(repo_path, base_branch, current_branch))
-    return RepoPrContext(
-        base_branch=base_branch,
-        current_branch=current_branch,
-        head_sha=head_sha,
-        input_base=input_base,
-        existing_pr=effective_existing,
+    return replace(
+        context,
         commit_log=commit_log,
         diff=diff,
         diff_stat=diff_stat,
-        release_context=get_mr_release_context(repo_path),
         content_id=content_id,
-        diff_scope=diff_scope,
         churn_subjects=churn_subjects,
-        warnings=warnings,
+        no_changes=False,
     )

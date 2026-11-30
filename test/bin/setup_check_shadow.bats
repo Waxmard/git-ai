@@ -38,14 +38,14 @@ teardown() {
 }
 
 @test "_setup_check_shadow: no-ops when the npm package is not installed" {
-  # groot has no waxmard-git-ai dir → nothing to offer.
+  # groot has no @waxmard/git-ai dir → nothing to offer.
   PATH="$TEST_DIR/bin:$PATH" run _setup_check_shadow
   assert_success
   assert_output ""
 }
 
 @test "_setup_check_shadow: warns but does not remove when declined" {
-  mkdir -p "$NPM_GROOT/waxmard-git-ai"
+  mkdir -p "$NPM_GROOT/@waxmard/git-ai"
   PATH="$TEST_DIR/bin:$PATH" run _setup_check_shadow <<<"n"
   assert_success
   assert_output --partial "an npm-global git-ai is also installed"
@@ -54,7 +54,7 @@ teardown() {
 }
 
 @test "_setup_check_shadow: flags PATH shadow and removes when accepted" {
-  mkdir -p "$NPM_GROOT/waxmard-git-ai"
+  mkdir -p "$NPM_GROOT/@waxmard/git-ai"
   # Make the npm bin's git-ai what PATH resolves → shadow note fires.
   mkdir -p "$NPM_GPREFIX/bin"
   printf '#!/bin/sh\n' >"$NPM_GPREFIX/bin/git-ai"
@@ -63,7 +63,7 @@ teardown() {
   assert_success
   assert_output --partial "shadows this install on your PATH"
   assert_output --partial "Removed."
-  assert_equal "$(cat "$NPM_RMLOG")" "RM:waxmard-git-ai"
+  assert_equal "$(cat "$NPM_RMLOG")" "RM:@waxmard/git-ai"
 }
 
 # Stub a pipx/uv tool that reports waxmard-git-ai and records uninstalls. The

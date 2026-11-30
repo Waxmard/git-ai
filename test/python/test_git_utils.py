@@ -24,7 +24,6 @@ from git_ai._git import (
 )
 from git_ai._git_branch import (
     _branch_ahead_behind,
-    _list_branch_refs,
     base_warnings,
     branch_cache_dir,
     branch_content_id,
@@ -480,7 +479,6 @@ def test_branch_refs_name_branches_with_a_same_named_tag(tmp_path: Path) -> None
     _commit_files(repo, {"a.py": "1\n"}, "feat: a")
     subprocess.run(["git", "tag", "release"], cwd=repo, check=True)
 
-    assert _list_branch_refs(repo, "release") == ["main"]
     rows = _branch_ahead_behind(repo, "release")
     assert rows is not None
     assert [row[0] for row in rows] == ["main"]

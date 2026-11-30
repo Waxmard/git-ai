@@ -345,7 +345,8 @@ _setup_action_remove() {
   esac
   if [[ "$provider" == vertex ]]; then
     while IFS= read -r p; do
-      _setup_vertex_drop_project "$conf" "$p"
+      _conf_apply "$conf" conf_remove_section "vertex-gemini@${p}" &&
+        _conf_apply "$conf" conf_remove_section "vertex-anthropic@${p}"
     done < <(vertex_section_projects "$conf")
     _conf_apply "$conf" conf_remove_section vertex-anthropic &&
       _conf_apply "$conf" conf_remove_section vertex-gemini &&

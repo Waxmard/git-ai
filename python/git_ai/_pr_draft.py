@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re
 
+from ._git import COMMIT_LOG_PREFIX
+
 _SECTIONS: list[tuple[str, str]] = [
     ("Features", "feat"),
     ("Bug Fixes", "fix"),
@@ -22,14 +24,11 @@ _CHURN_HEADER = "Intra-branch refinements"
 _TYPE_RE = re.compile(r"^([a-zA-Z]+)(?:\([^)]*\))?!?:\s*(.*)$")
 
 
-_PREFIX = "GITAI_COMMIT "
-
-
 def _parse_commits(log: str) -> list[tuple[str, str, str, list[str]]]:
     entries: list[tuple[str, str, str, list[str]]] = []
     for line in log.splitlines():
-        if line.startswith(_PREFIX):
-            subject = line[len(_PREFIX) :]
+        if line.startswith(COMMIT_LOG_PREFIX):
+            subject = line.removeprefix(COMMIT_LOG_PREFIX)
             m = _TYPE_RE.match(subject)
             t, desc = (m.group(1), m.group(2)) if m else ("", subject)
             entries.append((subject, t, desc, []))
