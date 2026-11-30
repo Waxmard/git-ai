@@ -5,7 +5,7 @@ from __future__ import annotations
 import shutil
 import subprocess
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from ._git import (
@@ -29,12 +29,6 @@ from ._git_branch import (
 )
 from ._pr_prompt_build import DiffScope
 
-# DiffScope is imported at runtime, not just under TYPE_CHECKING: RepoPrContext
-# is public, and `typing.get_type_hints` on it — what a serialization layer
-# reflecting over the dataclass does — evaluates the annotation for real.
-
-# Cache dirs written before `branch-name` existed can't be tied to a branch, so
-# they age out instead.
 _LEGACY_CACHE_MAX_AGE_DAYS = 90
 
 
@@ -52,40 +46,38 @@ class RepoPrContext:
     no_changes: bool = False
     churn_subjects: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
-    # Appended rather than grouped with no_changes: RepoPrContext is public, so
-    # inserting a field would re-bind every positional argument after it.
     content_id: str | None = None
-    # What `diff`/`commit_log` span, for build_mr_prompt(diff_scope=...): the
-    # whole branch when they were taken against the base branch, otherwise the
-    # commits since the cached HEAD the existing PR text describes.
     diff_scope: DiffScope = "since_existing"
+
+
+def _read_cache(
+    git_dir: str | Path, branch_name: str, base_branch: str, name: str
+) -> str | None:
+    path = branch_cache_dir(git_dir, branch_name, base_branch) / name
+    if not path.is_file():
+        return None
+    return path.read_text(encoding="utf-8")
 
 
 def load_cached_pr(
     git_dir: str | Path, branch_name: str, base_branch: str
 ) -> str | None:
-    path = branch_cache_dir(git_dir, branch_name, base_branch) / "last-output"
-    if not path.is_file():
-        return None
-    return path.read_text(encoding="utf-8").rstrip("\n")
+    text = _read_cache(git_dir, branch_name, base_branch, "last-output")
+    return None if text is None else text.rstrip("\n")
 
 
 def load_cached_pr_sha(
     git_dir: str | Path, branch_name: str, base_branch: str
 ) -> str | None:
-    path = branch_cache_dir(git_dir, branch_name, base_branch) / "last-head-sha"
-    if not path.is_file():
-        return None
-    return path.read_text(encoding="utf-8").strip() or None
+    text = _read_cache(git_dir, branch_name, base_branch, "last-head-sha")
+    return (text or "").strip() or None
 
 
 def load_cached_content_id(
     git_dir: str | Path, branch_name: str, base_branch: str
 ) -> str | None:
-    path = branch_cache_dir(git_dir, branch_name, base_branch) / "last-content-id"
-    if not path.is_file():
-        return None
-    return path.read_text(encoding="utf-8").strip() or None
+    text = _read_cache(git_dir, branch_name, base_branch, "last-content-id")
+    return (text or "").strip() or None
 
 
 def save_cached_pr(
@@ -106,7 +98,6 @@ def save_cached_pr(
     cache_dir = branch_cache_dir(git_dir, branch_name, base_branch)
     cache_dir.mkdir(parents=True, exist_ok=True)
     (cache_dir / "last-output").write_text(f"{output}\n", encoding="utf-8")
-    # The cache key is a hash, so the branch is unrecoverable without this.
     (cache_dir / "branch-name").write_text(f"{branch_name}\n", encoding="utf-8")
     if head_sha:
         (cache_dir / "last-head-sha").write_text(f"{head_sha}\n", encoding="utf-8")
@@ -143,8 +134,6 @@ def prune_pr_cache(git_dir: str | Path) -> None:
     )
     if result.returncode != 0:
         return
-    # Not `refname:short`: it disambiguates against same-named tags, printing
-    # `heads/release`, which never matches the recorded `branch-name`.
     live = {
         line.strip().removeprefix("refs/heads/")
         for line in result.stdout.splitlines()
@@ -271,9 +260,6 @@ def prepare_repo_pr_context(
         fresh=fresh,
     )
 
-    # Prefer origin/<base> over a local branch that may lag: a stale local base
-    # leaks already-merged commits into the diff and log, so the PR describes
-    # work that isn't on this branch.
     base_ref = _best_base_ref(repo_path, base_branch)
     diff_scope: DiffScope = "branch" if input_base == base_branch else "since_existing"
     if input_base == base_branch:
@@ -283,7 +269,6 @@ def prepare_repo_pr_context(
                 f"(looked for {base_branch!r} and 'origin/{base_branch}')."
             )
         diff_ref = base_ref
-        # A three-dot diff needs a common ancestor; git's own error is cryptic.
         if git_merge_base(repo_path, diff_ref, "HEAD") is None:
             raise RuntimeError(
                 f"{base_branch!r} and HEAD share no common ancestor, so they "
@@ -293,11 +278,22 @@ def prepare_repo_pr_context(
     else:
         diff_ref = input_base
 
-    # Fingerprinting diffs the whole branch, so it stays off the paths that
-    # return without regenerating: it's needed only to compare against a
-    # rewritten cache, and to stamp a context the caller will save.
     content_id: str | None = None
     warnings: list[str] = []
+    context = RepoPrContext(
+        base_branch=base_branch,
+        current_branch=current_branch,
+        head_sha=head_sha,
+        input_base=input_base,
+        existing_pr=effective_existing,
+        commit_log="",
+        diff="",
+        diff_stat="",
+        release_context=get_mr_release_context(repo_path),
+        diff_scope=diff_scope,
+        no_changes=True,
+        warnings=warnings,
+    )
     if history_rewritten:
         content_id, warning, rewritten_unchanged = _rewritten_cache_check(
             repo_path,
@@ -309,10 +305,6 @@ def prepare_repo_pr_context(
         )
         warnings.append(warning)
         if rewritten_unchanged:
-            # Re-stamp the cache onto the rewritten HEAD. The caller returns
-            # here without saving anything, so leaving the pre-rebase SHA
-            # behind would make every later run re-fingerprint the whole
-            # branch and re-warn instead of taking the cheap ancestor path.
             if current_branch and effective_existing:
                 save_cached_pr(
                     git_dir,
@@ -322,38 +314,11 @@ def prepare_repo_pr_context(
                     head_sha,
                     content_id,
                 )
-            return RepoPrContext(
-                base_branch=base_branch,
-                current_branch=current_branch,
-                head_sha=head_sha,
-                input_base=input_base,
-                existing_pr=effective_existing,
-                commit_log="",
-                diff="",
-                diff_stat="",
-                release_context=get_mr_release_context(repo_path),
-                content_id=content_id,
-                diff_scope=diff_scope,
-                no_changes=True,
-                warnings=warnings,
-            )
+            return replace(context, content_id=content_id)
 
     commit_log = get_commit_log(repo_path, diff_ref)
     if input_base != base_branch and effective_existing and not commit_log.strip():
-        return RepoPrContext(
-            base_branch=base_branch,
-            current_branch=current_branch,
-            head_sha=head_sha,
-            input_base=input_base,
-            existing_pr=effective_existing,
-            commit_log="",
-            diff="",
-            diff_stat="",
-            release_context=get_mr_release_context(repo_path),
-            content_id=content_id,
-            diff_scope=diff_scope,
-            no_changes=True,
-        )
+        return replace(context, content_id=content_id)
 
     if input_base == base_branch and not commit_log.strip():
         raise RuntimeError(f"No commits ahead of {base_branch}")
@@ -365,8 +330,6 @@ def prepare_repo_pr_context(
 
     three_dot = input_base == base_branch
     diff, diff_stat = get_diff_context(repo_path, diff_ref, three_dot=three_dot)
-    # Churn membership spans the whole branch (base ref); classification covers
-    # only the commits the draft will list (diff_ref).
     churn_base = base_ref if base_ref is not None else diff_ref
     churn_subjects = get_branch_churn_subjects(
         repo_path, churn_base, classify_base=diff_ref
@@ -375,21 +338,14 @@ def prepare_repo_pr_context(
         content_id = branch_content_id(repo_path, base_ref)
     if current_branch is None:
         warnings.append("detached HEAD: PR caching is disabled for this run.")
-    # An incremental update (input_base = a HEAD SHA) has no base relationship.
     if three_dot:
         warnings.extend(base_warnings(repo_path, base_branch, current_branch))
-    return RepoPrContext(
-        base_branch=base_branch,
-        current_branch=current_branch,
-        head_sha=head_sha,
-        input_base=input_base,
-        existing_pr=effective_existing,
+    return replace(
+        context,
         commit_log=commit_log,
         diff=diff,
         diff_stat=diff_stat,
-        release_context=get_mr_release_context(repo_path),
         content_id=content_id,
-        diff_scope=diff_scope,
         churn_subjects=churn_subjects,
-        warnings=warnings,
+        no_changes=False,
     )

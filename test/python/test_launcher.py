@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import sys
 from pathlib import Path
+from typing import cast
 
 import pytest
 from git_ai import _launcher
@@ -18,7 +19,7 @@ def _point_pkg_dir_at(monkeypatch: pytest.MonkeyPatch, pkg_dir: Path) -> None:
 def test_main_exits_when_bundled_cli_missing(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    _point_pkg_dir_at(monkeypatch, tmp_path)  # no _sh/bin/git-ai here
+    _point_pkg_dir_at(monkeypatch, tmp_path)
     monkeypatch.setattr(os, "execvpe", _never_called)
 
     with pytest.raises(SystemExit) as excinfo:
@@ -36,7 +37,6 @@ def test_main_execs_with_unconditional_pkg_dir(
     cli.write_text("#!/bin/bash\n")
     _point_pkg_dir_at(monkeypatch, tmp_path)
 
-    # A stale value in the environment must not win — the launcher knows better.
     monkeypatch.setenv("GIT_AI_PKG_DIR", "/stale/leftover/path")
     monkeypatch.setattr(sys, "argv", ["git-ai", "commit", "--flag"])
 
@@ -51,7 +51,7 @@ def test_main_execs_with_unconditional_pkg_dir(
 
     assert captured["file"] == "bash"
     assert captured["args"] == ["bash", str(cli), "commit", "--flag"]
-    assert captured["env"]["GIT_AI_PKG_DIR"] == str(tmp_path)  # type: ignore[index]
+    assert cast("dict[str, str]", captured["env"])["GIT_AI_PKG_DIR"] == str(tmp_path)
 
 
 def test_main_prefers_repo_checkout_cli(

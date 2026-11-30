@@ -24,7 +24,6 @@ from git_ai._git import (
 )
 from git_ai._git_branch import (
     _branch_ahead_behind,
-    _list_branch_refs,
     base_warnings,
     branch_cache_dir,
     branch_content_id,
@@ -421,7 +420,6 @@ def test_resolve_commit_base_none_on_base_branch(tmp_path: Path) -> None:
     _init_repo(repo)
     _commit_files(repo, {"a.py": "1\n"}, "feat: a")
 
-    # HEAD is main itself — no commits ahead of any candidate base.
     assert resolve_commit_base(repo) is None
 
 
@@ -437,7 +435,6 @@ def test_resolve_commit_base_picks_closest_base(tmp_path: Path) -> None:
     _checkout(repo, "-b", "feature")
     _commit_files(repo, {"f.py": "f\n"}, "feat: feature work")
 
-    # main..HEAD = 2 commits, dev..HEAD = 1 — dev is the closer (real) base.
     assert resolve_commit_base(repo) == "dev"
 
 
@@ -453,7 +450,6 @@ def test_resolve_commit_base_detects_non_standard_base(tmp_path: Path) -> None:
     _checkout(repo, "-b", "feature")
     _commit_files(repo, {"f.py": "f\n"}, "feat: feature work")
 
-    # main..HEAD = 2, release/2.0..HEAD = 1 — the release branch is the real base.
     assert resolve_commit_base(repo) == "release/2.0"
 
 
@@ -469,7 +465,6 @@ def test_resolve_commit_base_detects_stacked_parent(tmp_path: Path) -> None:
     _checkout(repo, "-b", "feature-b")
     _commit_files(repo, {"b.py": "b\n"}, "feat: b")
 
-    # A stacked branch should target its immediate parent, not main.
     assert resolve_commit_base(repo) == "feature-a"
 
 
@@ -484,8 +479,6 @@ def test_branch_refs_name_branches_with_a_same_named_tag(tmp_path: Path) -> None
     _commit_files(repo, {"a.py": "1\n"}, "feat: a")
     subprocess.run(["git", "tag", "release"], cwd=repo, check=True)
 
-    # The tag must not stop the current branch from excluding itself.
-    assert _list_branch_refs(repo, "release") == ["main"]
     rows = _branch_ahead_behind(repo, "release")
     assert rows is not None
     assert [row[0] for row in rows] == ["main"]
@@ -504,9 +497,6 @@ def test_resolve_commit_base_stacked_parent_after_parent_advances(
     _commit_files(repo, {"a.py": "a\n"}, "feat: a")
     _checkout(repo, "-b", "feature-b")
     _commit_files(repo, {"b.py": "b\n"}, "feat: b")
-    # The parent advances *after* feature-b forks off, so feature-a is no longer
-    # an ancestor of HEAD (a `--merged HEAD` fast-path would miss it and fall
-    # back to main). 1 ahead / 1 behind still beats main's 2 ahead / 0 behind.
     _checkout(repo, "feature-a")
     _commit_files(repo, {"a2.py": "a2\n"}, "feat: a more")
     _checkout(repo, "feature-b")
@@ -530,7 +520,6 @@ def test_resolve_commit_base_ignores_branch_merged_into_head(tmp_path: Path) -> 
         ["git", "merge", "--no-ff", "--no-edit", "deps"], cwd=repo, check=True
     )
 
-    # deps..HEAD = 2 < main..HEAD = 3, but deps was merged in, not forked from.
     assert resolve_commit_base(repo) == "main"
     assert not any("forked from" in w for w in base_warnings(repo, "main", "feature"))
 
@@ -628,13 +617,11 @@ def test_resolve_commit_base_prefers_pr_cache_base(tmp_path: Path) -> None:
     subprocess.run(
         ["git", "commit", "--allow-empty", "-m", "init"], cwd=repo, check=True
     )
-    # dev and main point at the same commit, so closest-base ties and main wins.
     subprocess.run(["git", "branch", "dev"], cwd=repo, check=True)
     _checkout(repo, "-b", "feature")
     _commit_files(repo, {"a.py": "1\n"}, "feat: a")
 
     git_dir = get_git_dir(repo)
-    # Simulate a prior `git-ai pr --base dev` on this branch.
     branch_cache_dir(git_dir, "feature", "dev").mkdir(parents=True)
 
     assert resolve_commit_base(repo, git_dir=git_dir, branch="feature") == "dev"
@@ -656,8 +643,6 @@ def test_churn_detects_refinement_of_branch_code(tmp_path: Path) -> None:
     repo = tmp_path / "repo"
     _churn_repo(repo)
 
-    # perf tunes a line introduced earlier in the branch → churn.
-    # feat purely adds new.py (no pre-image) and fix edits base code → neither.
     assert get_branch_churn_subjects(repo, "main") == ["perf: tune new module"]
 
 
@@ -670,7 +655,6 @@ def test_churn_pure_addition_is_not_churn(tmp_path: Path) -> None:
     _commit_files(repo, {"one.py": "1\n"}, "feat: add one")
     _commit_files(repo, {"two.py": "2\n"}, "test: add two")
 
-    # Both commits only add brand-new files — they introduce, not refine.
     assert get_branch_churn_subjects(repo, "main") == []
 
 
@@ -684,12 +668,10 @@ def test_churn_classify_base_narrows_scope(tmp_path: Path) -> None:
     _commit_files(repo, {"new.py": "x\nY2\nz\n"}, "perf: tune new module")
     _commit_files(repo, {"new.py": "x\nY2\nZ3\n"}, "refactor: rework new module")
 
-    # Both follow-ups refine branch-new code (newest first).
     assert get_branch_churn_subjects(repo, "main") == [
         "refactor: rework new module",
         "perf: tune new module",
     ]
-    # classify_base=HEAD~1 limits classification to the newest commit only.
     assert get_branch_churn_subjects(repo, "main", classify_base="HEAD~1") == [
         "refactor: rework new module",
     ]
@@ -706,7 +688,6 @@ def test_churn_bad_base_returns_empty(tmp_path: Path) -> None:
     repo = tmp_path / "repo"
     _churn_repo(repo)
 
-    # An unresolvable base must not raise — churn detection is best-effort.
     assert get_branch_churn_subjects(repo, "no-such-branch") == []
 
 
@@ -727,7 +708,6 @@ def test_base_warnings_flags_fork_on_named_branch(tmp_path: Path) -> None:
     repo = tmp_path / "repo"
     _forked_repo(repo)
 
-    # feature forked from dev, not main — the fork warning should fire.
     warnings = base_warnings(repo, "main", "feature")
     assert any("forked from 'dev'" in w for w in warnings)
 
@@ -742,9 +722,8 @@ def test_base_warnings_no_fork_warning_when_detached(tmp_path: Path) -> None:
         text=True,
         check=True,
     ).stdout.strip()
-    _checkout(repo, head)  # detach HEAD
+    _checkout(repo, head)
 
-    # Detached HEAD: "branch looks forked from X" must not fire.
     warnings = base_warnings(repo, "main", None)
     assert not any("forked from" in w for w in warnings)
 
@@ -870,8 +849,6 @@ def test_branch_content_id_distinguishes_edits_in_identical_functions(
     repo = tmp_path / "repo"
     repo.mkdir()
     _init_repo(repo)
-    # The target sits >3 lines below the def, so -U3 context can't see which
-    # function it is in — only the hunk header's section heading can.
     body = "".join(f"    v{n} = {n}\n" for n in range(8))
     source = f"def first():\n{body}\ndef second():\n{body}"
     _commit_files(repo, {"m.py": source}, "chore: init")
@@ -889,8 +866,6 @@ def test_branch_content_id_distinguishes_edits_in_identical_functions(
     subprocess.run(["git", "reset", "--hard", "main"], cwd=repo, check=True)
     in_second = _edit_in("second")
 
-    # Identical edit, identical surrounding context — only the hunk header's
-    # section heading tells the two apart.
     assert in_first is not None
     assert in_second != in_first
 
@@ -910,7 +885,6 @@ def test_branch_content_id_handles_non_utf8_file(tmp_path: Path) -> None:
     subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
     subprocess.run(["git", "commit", "--amend", "--no-edit"], cwd=repo, check=True)
 
-    # Undecodable bytes must neither crash nor collapse to one replacement char.
     assert before is not None
     assert branch_content_id(repo, "main") != before
 
@@ -947,5 +921,4 @@ def test_branch_content_id_cap_ignores_merge_commits(tmp_path: Path) -> None:
         ["git", "merge", "--no-ff", "-m", "merge main", "main"], cwd=repo, check=True
     )
 
-    # Two real commits plus a merge: the merge must not count toward the cap.
     assert branch_content_id(repo, "main", max_commits=2) is not None

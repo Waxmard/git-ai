@@ -136,33 +136,39 @@ _fetch_models() {
     vertex-gemini)    _fetch_models_vertex "$1" google ;;
     vertex-anthropic) _fetch_models_vertex "$1" anthropic ;;
     anthropic-api)    _fetch_models_anthropic_api ;;
-    openai-api)
-      if [[ -n "$(vertex_config_value openai-api base_url)" ]]; then
-        _fetch_models_openai_compat openai-api
-      else
-        _fetch_models_openai_api
-      fi ;;
+    openai-api)       _fetch_models_openai_api "$(vertex_config_value openai-api base_url)" ;;
     claude-code)      _fetch_models_anthropic_api ;;
     codex)            _fetch_models_openai_api ;;
     *) return 1 ;;
   esac
 }
 
+# _get_json VAR CFG [CURL_ARG...]
+# GET with the caller's curl config CFG plus CURL_ARGs and store the body in
+# VAR. Takes ownership of CFG (removed before returning and on exit, so an
+# interrupt mid-curl cannot leak the key file). Non-zero on any curl failure.
+_get_json() {
+  local __var="$1" __cfg="$2" __resp __st
+  shift 2
+  # shellcheck disable=SC2016
+  _rm_on_exit 'rm -f "$__cfg"'
+  __resp=$(curl -sf -m 10 -K "$__cfg" "$@")
+  __st=$?
+  rm -f "$__cfg"
+  [[ $__st -eq 0 ]] || return 1
+  printf -v "$__var" '%s' "$__resp"
+}
+
 # Gemini (AI Studio) — GET /v1beta/models, filtered to generateContent models.
 # The API key goes in the URL, so the whole URL lives in the curl config file
 # rather than argv (keeps the key out of `ps`).
 _fetch_models_gemini_api() {
-  local key cfg resp st
+  local key cfg resp
   key=$(resolve_api_key gemini-api-key GEMINI_API_KEY) && [[ -n "$key" ]] || return 1
   _curl_cfg cfg \
     'url = "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&key=%s"\n' \
     "$key" || return 1
-  # shellcheck disable=SC2016
-  _rm_on_exit 'rm -f "$cfg"' # safety net: an interrupt mid-curl must not leak the key file
-  resp=$(curl -sf -m 10 -K "$cfg")
-  st=$?
-  rm -f "$cfg"
-  [[ $st -eq 0 ]] || return 1
+  _get_json resp "$cfg" || return 1
   GIT_AI_JSON="$resp" "${GIT_AI_PYTHON:-python3}" -c '
 import json, os
 for m in json.loads(os.environ["GIT_AI_JSON"]).get("models", []):
@@ -195,31 +201,29 @@ for m in json.loads(os.environ["GIT_AI_JSON"]).get("data", []):
 
 # Anthropic — GET /v1/models (newest-first). Key in a header via curl config.
 _fetch_models_anthropic_api() {
-  local key cfg resp st
+  local key cfg resp
   key=$(resolve_api_key anthropic-api-key ANTHROPIC_API_KEY) && [[ -n "$key" ]] || return 1
   _curl_cfg cfg 'header = "x-api-key: %s"\n' "$key" || return 1
-  # shellcheck disable=SC2016
-  _rm_on_exit 'rm -f "$cfg"' # safety net: an interrupt mid-curl must not leak the key file
-  resp=$(curl -sf -m 10 -K "$cfg" -H "anthropic-version: 2023-06-01" \
-    "https://api.anthropic.com/v1/models?limit=1000")
-  st=$?
-  rm -f "$cfg"
-  [[ $st -eq 0 ]] || return 1
+  _get_json resp "$cfg" -H "anthropic-version: 2023-06-01" \
+    "https://api.anthropic.com/v1/models?limit=1000" || return 1
   _print_data_ids "$resp"
 }
 
-# OpenAI — GET /v1/models returns every model (embeddings, tts, …), so filter to
-# chat-capable ids heuristically (gpt* / o<digit>*, minus known non-chat kinds).
+# _fetch_models_openai_api [BASE_URL]
+# GET {BASE_URL}/models, default https://api.openai.com/v1. OpenAI's own list
+# returns every model (embeddings, tts, …), so it is filtered to chat-capable
+# ids heuristically (gpt* / o<digit>*, minus known non-chat kinds). A custom
+# BASE_URL is an OpenAI-shaped host with a clean list and is printed unfiltered.
 _fetch_models_openai_api() {
-  local key cfg resp st
+  local custom="${1:-}" key cfg resp
+  custom="${custom%/}"
   key=$(resolve_api_key openai-api-key OPENAI_API_KEY) && [[ -n "$key" ]] || return 1
   _curl_cfg cfg 'header = "Authorization: Bearer %s"\n' "$key" || return 1
-  # shellcheck disable=SC2016
-  _rm_on_exit 'rm -f "$cfg"' # safety net: an interrupt mid-curl must not leak the key file
-  resp=$(curl -sf -m 10 -K "$cfg" "https://api.openai.com/v1/models")
-  st=$?
-  rm -f "$cfg"
-  [[ $st -eq 0 ]] || return 1
+  _get_json resp "$cfg" "${custom:-https://api.openai.com/v1}/models" || return 1
+  if [[ -n "$custom" ]]; then
+    _print_data_ids "$resp"
+    return
+  fi
   GIT_AI_JSON="$resp" "${GIT_AI_PYTHON:-python3}" -c '
 import json, os, re
 NON_CHAT = ("embedding", "tts", "whisper", "audio", "image", "realtime",
@@ -230,22 +234,6 @@ keep = [i for i in ids
 for i in sorted(set(keep), reverse=True):
     print(i)
 ' 2>/dev/null
-}
-
-# Generic fetch for an OpenAI-compatible endpoint with a clean model list — no
-# embeddings/tts/etc. noise to filter, unlike OpenAI's own catalog (above).
-_fetch_models_openai_compat() {
-  local provider="$1" base key cfg resp st
-  base=$(openai_compat_base_url "$provider") || return 1
-  key=$(resolve_api_key openai-api-key OPENAI_API_KEY) && [[ -n "$key" ]] || return 1
-  _curl_cfg cfg 'header = "Authorization: Bearer %s"\n' "$key" || return 1
-  # shellcheck disable=SC2016
-  _rm_on_exit 'rm -f "$cfg"' # safety net: an interrupt mid-curl must not leak the key file
-  resp=$(curl -sf -m 10 -K "$cfg" "${base}/models")
-  st=$?
-  rm -f "$cfg"
-  [[ $st -eq 0 ]] || return 1
-  _print_data_ids "$resp"
 }
 
 # Vertex AI — GET {region}-aiplatform.../publishers/{google|anthropic}/models

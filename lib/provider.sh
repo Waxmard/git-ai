@@ -146,25 +146,38 @@ except Exception:
 ' 2>/dev/null
 }
 
+# _post_json VAR LABEL CFG SHAPE MODEL PROMPT INPUT [CURL_ARG...]
+# Stage the JSON body (_stage_request_body SHAPE PROMPT MODEL, INPUT on stdin),
+# POST it with the caller's curl config CFG plus CURL_ARGs, and store the raw
+# response in VAR. Takes ownership of CFG: it and the body file are removed
+# before returning and on exit. Dies naming LABEL when staging or curl fails.
+_post_json() {
+  local __var="$1" __label="$2" __cfg="$3" __shape="$4" __model="$5" __prompt="$6" __input="$7"
+  shift 7
+  local __body="" __resp __st
+  # shellcheck disable=SC2016
+  _rm_on_exit 'rm -f "$__cfg" ${__body:+"$__body"}'
+  __body=$(printf '%s' "$__input" | _stage_request_body "$__shape" "$__prompt" "$__model") ||
+    die "Failed to build ${__label} request"
+  __resp=$(curl -s -K "$__cfg" -H "content-type: application/json" \
+    --data-binary "@$__body" "$@")
+  __st=$?
+  rm -f "$__cfg" "$__body"
+  [[ $__st -eq 0 ]] || die "${__label} request failed"
+  printf -v "$__var" '%s' "$__resp"
+}
+
 _run_gemini_api() {
   local model="$1" prompt="$2" input="$3" key="$4"
-  local body_file cfg response st http detail
-  body_file=$(printf '%s' "$input" | _stage_request_body gemini "$prompt") ||
-    die "Failed to build Gemini API request"
+  local cfg response http detail
   # The key is a URL parameter, so the whole URL goes in the curl config file
   # rather than argv (keeps the key out of `ps`).
   _curl_cfg cfg \
     'url = "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s"\n' \
     "$model" "$key" || die "failed to create curl config file"
-  # shellcheck disable=SC2016
-  _rm_on_exit 'rm -f "$cfg" "$body_file"'
   # No -f: a rejected key or unknown model is a 4xx whose body explains why, and
   # this is the path a stale key lands on.
-  response=$(curl -s -K "$cfg" -H "content-type: application/json" \
-    --data-binary "@$body_file" -w '\n%{http_code}')
-  st=$?
-  rm -f "$cfg" "$body_file"
-  [[ $st -eq 0 ]] || die "Gemini API request failed"
+  _post_json response "Gemini API" "$cfg" gemini "" "$prompt" "$input" -w '\n%{http_code}'
   http="${response##*$'\n'}"
   response="${response%$'\n'*}"
   if [[ "$http" != 2* ]]; then
@@ -229,7 +242,7 @@ print(text)
 # _run_vertex_api KIND MODEL PROMPT INPUT PROJECT REGION [ACCOUNT] — KIND is anthropic|gemini.
 _run_vertex_api() {
   local kind="$1" model="$2" prompt="$3" input="$4" project="$5" region="$6" account="${7:-}"
-  local shape publisher method extract label token body_file url curl_cfg response
+  local shape publisher method extract label token url curl_cfg response
   case "$kind" in
     anthropic) shape=vertex-anthropic publisher=anthropic method=rawPredict extract=_extract_anthropic_text label="Vertex Anthropic" ;;
     gemini) shape=gemini publisher=google method=generateContent extract=_extract_gemini_text label="Vertex Gemini" ;;
@@ -240,18 +253,10 @@ _run_vertex_api() {
       die "Vertex auth failed for account ${account} (gcloud error above). Run: gcloud auth login ${account} — or remove account= from options.conf to use ADC."
     die "Vertex ADC auth failed (gcloud error above). Run: gcloud auth application-default login, or set account=/credentials= in options.conf."
   fi
-  body_file=$(printf '%s' "$input" | _stage_request_body "$shape" "$prompt") ||
-    die "Failed to build ${label} request"
   url=$(_vertex_endpoint "$project" "$region" "$publisher" "$model" "$method")
   _curl_cfg curl_cfg 'header = "Authorization: Bearer %s"\n' "$token" ||
     die "failed to create curl config file"
-  # shellcheck disable=SC2016
-  _rm_on_exit 'rm -f "$curl_cfg" "$body_file"'
-  response=$(curl -sf -K "$curl_cfg" -H "content-type: application/json" \
-    --data-binary "@$body_file" "$url")
-  local curl_status=$?
-  rm -f "$curl_cfg" "$body_file"
-  [[ $curl_status -eq 0 ]] || die "${label} API request failed"
+  _post_json response "${label} API" "$curl_cfg" "$shape" "" "$prompt" "$input" -f "$url"
   "$extract" <<<"$response" || die "Failed to parse ${label} response"
 }
 
@@ -260,22 +265,11 @@ _run_anthropic_api() {
   local prompt="$2"
   local input="$3"
   local key="$4"
-  local body_file response curl_cfg
-  body_file=$(printf '%s' "$input" | _stage_request_body anthropic "$prompt" "$model") ||
-    die "Failed to build Anthropic API request"
+  local response curl_cfg
   _curl_cfg curl_cfg 'header = "x-api-key: %s"\n' "$key" ||
     die "failed to create curl config file"
-  # shellcheck disable=SC2016
-  _rm_on_exit 'rm -f "$curl_cfg" "$body_file"'
-  response=$(curl -sf \
-    -K "$curl_cfg" \
-    -H "anthropic-version: 2023-06-01" \
-    -H "content-type: application/json" \
-    --data-binary "@$body_file" \
-    "https://api.anthropic.com/v1/messages")
-  local curl_status=$?
-  rm -f "$curl_cfg" "$body_file"
-  [[ $curl_status -eq 0 ]] || die "Anthropic API request failed"
+  _post_json response "Anthropic API" "$curl_cfg" anthropic "$model" "$prompt" "$input" \
+    -f -H "anthropic-version: 2023-06-01" "https://api.anthropic.com/v1/messages"
   _extract_anthropic_text <<<"$response" || die "Failed to parse Anthropic API response"
 }
 
@@ -291,21 +285,11 @@ _run_openai_compat_api() {
   local input="$4"
   local key="$5"
   local label="$6"
-  local body_file response curl_cfg
-  body_file=$(printf '%s' "$input" | _stage_request_body openai "$prompt" "$model") ||
-    die "Failed to build ${label} request"
+  local response curl_cfg
   _curl_cfg curl_cfg 'header = "Authorization: Bearer %s"\n' "$key" ||
     die "failed to create curl config file"
-  # shellcheck disable=SC2016
-  _rm_on_exit 'rm -f "$curl_cfg" "$body_file"'
-  response=$(curl -sf \
-    -K "$curl_cfg" \
-    -H "content-type: application/json" \
-    --data-binary "@$body_file" \
-    "${base}/chat/completions")
-  local curl_status=$?
-  rm -f "$curl_cfg" "$body_file"
-  [[ $curl_status -eq 0 ]] || die "${label} request failed"
+  _post_json response "$label" "$curl_cfg" openai "$model" "$prompt" "$input" \
+    -f "${base}/chat/completions"
   _extract_openai_text <<<"$response" || die "Failed to parse ${label} response"
 }
 

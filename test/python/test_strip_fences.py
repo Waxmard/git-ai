@@ -40,7 +40,6 @@ def test_unwraps_subject_but_keeps_body_code_spans() -> None:
 
 
 def test_does_not_unwrap_subject_with_internal_spans() -> None:
-    # Ambiguous line (two spans) — not a clean wrapper, leave untouched.
     assert strip_fences("`a` and `b`") == "`a` and `b`"
 
 

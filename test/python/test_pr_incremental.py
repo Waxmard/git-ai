@@ -79,7 +79,6 @@ def test_prepare_repo_pr_context_uses_incremental_range_from_explicit_sha(
     assert "fix: add second" in context.commit_log
     assert "feat: add first" not in context.commit_log
     assert "two.txt" in context.diff_stat
-    # GITAI_COMMIT prefixes are what let the builder pick two-pass vs fallback.
     assert "GITAI_COMMIT" in context.commit_log
 
 
@@ -140,7 +139,6 @@ def test_caller_flow_caches_and_short_circuits_on_unchanged_head(
     repo = _make_repo(tmp_path)
     _commit(repo, "one.txt", "one\n", "feat: add first")
 
-    # First call: cache empty → caller runs LLM and saves output.
     first_ctx = prepare_repo_pr_context(repo, base_branch="main")
     assert first_ctx.no_changes is False
     system, user = build_mr_prompt(
@@ -161,7 +159,6 @@ def test_caller_flow_caches_and_short_circuits_on_unchanged_head(
         first_ctx.head_sha,
     )
 
-    # Second call: same HEAD → context.no_changes signals caller to skip LLM.
     second_ctx = prepare_repo_pr_context(repo, base_branch="main")
     assert second_ctx.no_changes is True
     assert second_ctx.existing_pr == first_text
@@ -194,7 +191,6 @@ def test_caller_flow_previous_head_sha_overrides_cache(
     )
 
     assert "<existing_pr>" in user
-    # two-pass prompt strips type prefix into <draft>; check description word
     assert "add second" in user
     assert "add first" not in user
 
@@ -204,7 +200,6 @@ def test_prepare_repo_pr_context_raises_on_non_ancestor_previous_head_sha(
 ) -> None:
     repo = _make_repo(tmp_path)
     _commit(repo, "one.txt", "one\n", "feat: add first")
-    # orphan branch commit exists in repo but shares no history with feature/test
     subprocess.run(["git", "checkout", "--orphan", "orphan-tmp"], cwd=repo, check=True)
     subprocess.run(
         ["git", "commit", "--allow-empty", "-m", "orphan"], cwd=repo, check=True
@@ -226,8 +221,6 @@ def test_prepare_repo_pr_context_diff_stat_honors_user_ignore(
     tmp_path: Path,
 ) -> None:
     repo = _make_repo(tmp_path)
-    # User `.git-ai-ignore` entries stay excluded from the stat, unlike the
-    # built-in lockfile defaults.
     (repo / ".git-ai-ignore").write_text("generated.txt\n", encoding="utf-8")
     _commit(repo, "package-lock.json", "lock_contents\n", "chore: lockfile")
     _commit(repo, "generated.txt", "noise\n", "chore: generated")
@@ -244,7 +237,6 @@ def test_prepare_repo_pr_context_non_ancestor_cached_sha_falls_back(
 ) -> None:
     repo = _make_repo(tmp_path)
     _commit(repo, "one.txt", "one\n", "feat: add first")
-    # create an orphan SHA to plant in the cache
     subprocess.run(["git", "checkout", "--orphan", "orphan-tmp2"], cwd=repo, check=True)
     subprocess.run(
         ["git", "commit", "--allow-empty", "-m", "orphan"], cwd=repo, check=True
@@ -282,7 +274,6 @@ def test_prepare_repo_pr_context_uses_origin_base_when_local_missing(
 ) -> None:
     repo = _make_repo(tmp_path)
     base_sha = _git(repo, "rev-parse", "HEAD")
-    # Only origin/dev exists (fetched, never checked out) — use it, don't error.
     _git(repo, "update-ref", "refs/remotes/origin/dev", base_sha)
     _commit(repo, "one.txt", "one\n", "feat: add first")
 
@@ -294,8 +285,6 @@ def test_prepare_repo_pr_context_uses_origin_base_when_local_missing(
 def test_prepare_repo_pr_context_prefers_origin_over_stale_local_base(
     tmp_path: Path,
 ) -> None:
-    # Local `main` lags origin/main; the stale base would leak the already-merged
-    # upstream commit into the diff/log.
     repo = tmp_path / "repo"
     subprocess.run(["git", "init", "-b", "main", repo], check=True)
     subprocess.run(["git", "config", "user.email", "t@t.com"], cwd=repo, check=True)
@@ -304,7 +293,6 @@ def test_prepare_repo_pr_context_prefers_origin_over_stale_local_base(
     sha_b = _commit(repo, "b.txt", "b\n", "feat: upstream work already merged")
     subprocess.run(["git", "checkout", "-b", "feature/x"], cwd=repo, check=True)
     _commit(repo, "c.txt", "c\n", "refactor: branch-only work")
-    # origin/main is at B (the real base); local main lags at A.
     _git(repo, "update-ref", "refs/remotes/origin/main", sha_b)
     _git(repo, "branch", "-f", "main", sha_a)
 
@@ -317,7 +305,6 @@ def test_prepare_repo_pr_context_prefers_origin_over_stale_local_base(
 
 
 def test_prepare_warns_when_no_origin_base(tmp_path: Path) -> None:
-    # Local base only, no origin/<base>: the base may be stale and we can't know.
     repo = _make_repo(tmp_path)
     _commit(repo, "one.txt", "one\n", "feat: add first")
 
@@ -326,8 +313,6 @@ def test_prepare_warns_when_no_origin_base(tmp_path: Path) -> None:
 
 
 def test_prepare_warns_when_forked_from_other_branch(tmp_path: Path) -> None:
-    # HEAD forks from feat-x, which forks from main — a PR against main folds in
-    # feat-x's commit, so warn and suggest --base feat-x.
     repo = tmp_path / "repo"
     subprocess.run(["git", "init", "-b", "main", repo], check=True)
     subprocess.run(["git", "config", "user.email", "t@t.com"], cwd=repo, check=True)
@@ -345,7 +330,6 @@ def test_prepare_warns_when_forked_from_other_branch(tmp_path: Path) -> None:
 
 
 def test_prepare_raises_on_no_common_ancestor(tmp_path: Path) -> None:
-    # Unrelated histories: the three-dot diff would error cryptically.
     repo = tmp_path / "repo"
     subprocess.run(["git", "init", "-b", "main", repo], check=True)
     subprocess.run(["git", "config", "user.email", "t@t.com"], cwd=repo, check=True)
@@ -369,7 +353,6 @@ def test_prepare_warns_on_detached_head(tmp_path: Path) -> None:
 
 
 def test_prepare_no_warnings_on_clean_tree(tmp_path: Path) -> None:
-    # HEAD forks directly from main, local main matches origin/main → no warnings.
     repo = _make_repo(tmp_path)
     base_sha = _git(repo, "rev-parse", "HEAD")
     _git(repo, "update-ref", "refs/remotes/origin/main", base_sha)
@@ -429,8 +412,6 @@ def test_prepare_advances_cached_sha_after_unchanged_rebase(tmp_path: Path) -> N
 
     prepare_repo_pr_context(repo, base_branch="main")
 
-    # Cache now tracks the rebased HEAD, so the next run takes the cheap
-    # exact-SHA path instead of re-fingerprinting and re-warning.
     assert load_cached_pr_sha(get_git_dir(repo), "feature/test", "main") == _git(
         repo, "rev-parse", "HEAD"
     )
@@ -449,7 +430,6 @@ def test_prepare_regenerates_when_rebase_carries_new_work(tmp_path: Path) -> Non
 
     assert ctx.no_changes is False
     assert ctx.existing_pr == "feat: cached title\n\ncached body"
-    # Falls back to the full branch diff: the pre-rebase commits are gone.
     assert ctx.input_base == "main"
     assert "feat: add f" in ctx.commit_log
     assert any("history was rewritten" in w for w in ctx.warnings)
@@ -543,8 +523,6 @@ def test_prepare_skips_fingerprint_on_unchanged_head(tmp_path: Path) -> None:
 
     ctx = prepare_repo_pr_context(repo, base_branch="main")
 
-    # HEAD matches the cached SHA: nothing to regenerate, so the whole-branch
-    # fingerprint is never computed.
     assert ctx.no_changes is True
     assert ctx.content_id is None
 
@@ -572,8 +550,6 @@ def test_prepare_declares_incremental_scope_on_the_cached_ancestor_path(
 
     ctx = prepare_repo_pr_context(repo, base_branch="main")
 
-    # The cached SHA is still an ancestor, so diff/log cover only the new
-    # commit — the earlier branch work exists solely in the cached PR text.
     assert ctx.input_base != "main"
     assert ctx.diff_scope == "since_existing"
     assert "feat: add later work" in ctx.commit_log
@@ -601,8 +577,6 @@ def test_prepare_declares_branch_scope_after_a_rewrite_carrying_new_work(
 
     ctx = prepare_repo_pr_context(repo, base_branch="main")
 
-    # The incremental base is gone, so the branch is re-described in full and
-    # the model may prune what the branch no longer contains.
     assert ctx.diff_scope == "branch"
 
 

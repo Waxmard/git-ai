@@ -144,7 +144,6 @@ def test_build_commit_prompt_embeds_branch_context() -> None:
         in user
     )
     assert "<branch_diffstat>\npanel.tsx | 10 ++\n</branch_diffstat>" in user
-    # Branch context sits between release context and the diff.
     assert (
         user.index("<release_context>") < user.index("<branch>") < user.index("<diff>")
     )
@@ -162,7 +161,6 @@ def test_build_commit_prompt_embeds_repo_guidance_first() -> None:
     assert (
         "<repo_guidance>\nScopes: api, web. tag bump = chore.\n</repo_guidance>" in user
     )
-    # Guidance leads, ahead of release context and the diff.
     assert (
         user.index("<repo_guidance>")
         < user.index("<release_context>")

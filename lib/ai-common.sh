@@ -102,7 +102,7 @@ get_last_provider() {
   # profile-qualified providers (e.g. vertex-anthropic@proj-a) round-trip.
   local stored
   stored=$(get_last_choice "${1}-last-provider" "${2:-}")
-  if [[ -n "$stored" ]] && provider_is_valid "$stored"; then
+  if [[ -n "$stored" ]] && { provider_is_valid "$stored" || provider_is_disabled "$stored"; }; then
     printf '%s\n' "$stored"
   else
     printf '%s\n' "${2:-}"

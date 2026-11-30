@@ -12,7 +12,7 @@ import shutil
 from pathlib import Path
 
 from setuptools import build_meta as _orig
-from setuptools.build_meta import *  # noqa: F403  re-export the PEP 517 hooks
+from setuptools.build_meta import *
 
 _ROOT = Path(__file__).resolve().parent
 _DEST = _ROOT / "python" / "git_ai" / "_sh"

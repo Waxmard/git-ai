@@ -16,7 +16,7 @@ The branch-context machinery (`get_default_branch`, `resolve_commit_base`, `_nea
 
 ## Shell bridges
 
-The Bash CLI reaches this package through `_commit_cli.py` (`build-prompt`, `format`), `_pr_repo_cli.py` (`prepare`, `build-prompt`, `format`, `save-cache`), and `_pr_render.py`. Both `build-prompt` subcommands put the user input on stdout and the system prompt in `--prompt-file`, so the shell never assembles a prompt itself. `format` puts the finished message on stdout, the subject-trim note in `--note-file`, and empty stdout means an empty model response the shell reports with the provider's name.
+The Bash CLI reaches this package through `_commit_cli.py` (`build-prompt`, `format`), `_pr_repo_cli.py` (`prepare`, `format`, `save-cache`), and `_pr_render.py`. `_commit_cli.py build-prompt` puts the user input on stdout and the system prompt in `--prompt-file`; `_pr_repo_cli.py prepare` emits shell-quoted `KEY=VALUE` lines that include `PROMPT` and `INPUT`. The shell never assembles a prompt itself. `format` puts the finished message on stdout, the subject-trim note in `--note-file`, and empty stdout means an empty model response the shell reports with the provider's name.
 
 ## Prompts and response parsing
 
@@ -55,7 +55,7 @@ A post-exclude size guard (`GIT_AI_MAX_DIFF_BYTES`, default `900000`) hard-fails
 
 `git-ai commit` resolves the branch's base through a local-only cascade (`--base` / `GIT_AI_COMMIT_BASE` → git-ai PR-cache base → nearest fork-parent → none) in `resolve_commit_base`, then surfaces the branch name, its commit subjects, and its cumulative diffstat to the model. The prompt uses this **only** to disambiguate the prefix when the staged diff alone is ambiguous; per-commit types are preserved.
 
-`_nearest_fork_parent` finds HEAD's first-parent fork point (the nearest first-parent commit any other branch contains) and picks among the branches containing it by `(commits-behind, name-rank)`, so the base is found by ancestry rather than by name — `main`/`master`/`dev` plus `release/*`, `staging`, and stacked parent branches all work. A side branch merged into HEAD is dropped unless its merge-base with HEAD is still the fork point; the default and conventional primary branches skip that check, because syncing one into HEAD advances its merge-base. Capped at 50 branches (newest first) for speed. Divergence comes from a single `for-each-ref --format=%(ahead-behind:HEAD)` call, falling back to per-ref `git rev-list` probing only on git older than 2.41.
+`_nearest_fork_parent` finds HEAD's first-parent fork point (the nearest first-parent commit any other branch contains) and picks among the branches containing it by `(commits-behind, name-rank)`, so the base is found by ancestry rather than by name — `main`/`master`/`dev` plus `release/*`, `staging`, and stacked parent branches all work. A side branch merged into HEAD is dropped unless its merge-base with HEAD is still the fork point; the default and conventional primary branches skip that check, because syncing one into HEAD advances its merge-base. Capped at 50 branches (newest first) for speed. Divergence comes from a single `for-each-ref --format=%(ahead-behind:HEAD)` call; requires git >= 2.41 (older git finds no fork parent).
 
 ## PR caching
 
