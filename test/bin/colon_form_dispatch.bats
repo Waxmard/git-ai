@@ -124,6 +124,7 @@ teardown() {
     assert_output --partial "antigravity is disabled"
     refute_output --partial "STUB provider"
   done
+  save_last_provider commit antigravity
   run cmd_providers commit
   assert_success
   refute_output --partial antigravity

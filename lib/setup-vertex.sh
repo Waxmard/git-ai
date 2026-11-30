@@ -240,10 +240,12 @@ _setup_conf_has_section() {
 # legacy `projects =` key takes commas OR spaces — parse_user_options splits on
 # both, so every reader of that key has to as well.
 _setup_split_projects() {
-  local p
+  local p seen=$'\n'
   while IFS= read -r p; do
     p=$(_trim "$p")
-    [[ -n "$p" ]] && printf '%s\n' "$p"
+    [[ -n "$p" && $seen != *$'\n'"$p"$'\n'* ]] || continue
+    seen+="$p"$'\n'
+    printf '%s\n' "$p"
   done < <(printf '%s\n' "$1" | tr ', ' '\n')
 }
 

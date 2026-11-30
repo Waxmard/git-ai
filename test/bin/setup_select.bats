@@ -740,6 +740,21 @@ _models_env() {
   assert_output --partial "Removed Vertex AI."
   run cat "$CONF"
   refute_output --partial "[vertex-gemini]"
+  refute_output --partial "[vertex]"
+  refute_output --partial "projects ="
+}
+
+@test "_setup_action_remove: a leftover [antigravity] section is offered and removed" {
+  printf '[antigravity]\ngemini-3-pro\n' >"$CONF"
+  run bash -c '
+    source "'"${REPO_ROOT}"'/lib/ai-common.sh"
+    source "'"${REPO_ROOT}"'/bin/git-ai"
+    printf "1\ny\n" | GIT_AI_NO_FZF=1 _setup_action_remove "'"$CONF"'"
+  '
+  assert_success
+  assert_output --partial "Removed Antigravity."
+  run cat "$CONF"
+  refute_output --partial "[antigravity]"
 }
 
 @test "_setup_print_summary: both vertex sections render as one Vertex AI row" {
