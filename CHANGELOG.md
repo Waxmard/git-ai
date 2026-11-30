@@ -1,5 +1,17 @@
 # Changelog
 
+## [7.0.0](https://github.com/Waxmard/git-ai/compare/v6.14.0...v7.0.0) (2026-11-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* disable the antigravity provider
+
+### Bug Fixes
+
+* disable the antigravity provider ([f62d1c3](https://github.com/Waxmard/git-ai/commit/f62d1c3a90ff79065d3e3e0ee224f49cfb50727c))
+* refuse legacy Vertex config before setup pickers open ([#177](https://github.com/Waxmard/git-ai/issues/177)) ([6935601](https://github.com/Waxmard/git-ai/commit/6935601dba18d88e20c5f96b1db702a2c464a1e6))
+
 ## [6.14.0](https://github.com/Waxmard/git-ai/compare/v6.13.0...v6.14.0) (2026-11-09)
 
 
