@@ -165,19 +165,23 @@ conf_section_providers() {
 }
 
 # conf_remove_section PROVIDER
-# Drop the [PROVIDER] header and its body (up to the next header / EOF).
+# Drop the [PROVIDER] header and its body (up to the next header / EOF). Blank
+# lines are held until a kept line follows, so removing the last section also
+# drops the separator conf_add_section wrote before it.
 conf_remove_section() {
-  local target="$1" line in_target=0
+  local target="$1" line in_target=0 blanks=""
   while IFS= read -r line || [[ -n "$line" ]]; do
     if [[ "$line" =~ ^\[(.+)\]$ ]]; then
-      if [[ "${BASH_REMATCH[1]}" == "$target" ]]; then
-        in_target=1
-        continue
-      fi
       in_target=0
+      [[ "${BASH_REMATCH[1]}" == "$target" ]] && in_target=1
     fi
     [[ $in_target -eq 1 ]] && continue
-    printf '%s\n' "$line"
+    if [[ -z "$line" ]]; then
+      blanks+=$'\n'
+      continue
+    fi
+    printf '%s%s\n' "$blanks" "$line"
+    blanks=""
   done
 }
 

@@ -63,6 +63,8 @@ Keep command logic in `bin/git-ai` and reusable helpers in `lib/`. Everything lo
 
 **BATS** (`test/bin/`, `test/lib/`) and **pytest** (`test/python/`) both run in CI on every push and PR. Add a `.bats` or `test_*.py` file alongside any new helper. A test that fails after your change is usually encoding a deliberate invariant — find the rationale in the relevant guide before editing the assertion.
 
+After the last edit of a task that changed a file in the Source map of `.agents/skills/verify-git-ai/SKILL.md`, follow that skill once.
+
 ## Commits & releases
 
 - Conventional Commits required (`feat:`, `fix:`, `chore:`, …).
