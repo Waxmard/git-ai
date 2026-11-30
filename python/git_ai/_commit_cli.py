@@ -42,8 +42,6 @@ def _emit_formatted_commit(raw: str, note_file: str | None) -> None:
     try:
         message = parse_commit_response(raw)
     except RuntimeError:
-        # An empty response is reported by the shell, which can name the
-        # provider that produced it; printing nothing lands on that path.
         return
     trim = enforce_subject_limit(wrap_commit_body(message))
     sys.stdout.write(trim.message)

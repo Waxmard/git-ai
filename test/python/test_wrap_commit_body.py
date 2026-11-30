@@ -173,7 +173,5 @@ def test_custom_width() -> None:
 
 
 def test_single_word_longer_than_width_overflows() -> None:
-    # break_long_words=False — an unbreakable token overflows rather than being
-    # split, which is what keeps URLs and paths intact.
     word = "a" * 100
     assert wrap_commit_body(f"feat: x\n\n{word}") == f"feat: x\n\n{word}"

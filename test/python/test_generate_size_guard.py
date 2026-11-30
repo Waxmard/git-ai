@@ -8,7 +8,7 @@ from git_ai._git import FILE_DIFF_LIMIT_BYTES
 
 
 def _huge_diff(file_path: str, byte_target: int) -> str:
-    line = "+" + ("x" * 79) + "\n"  # 81 bytes
+    line = "+" + ("x" * 79) + "\n"
     body_lines = byte_target // len(line) + 1
     return (
         f"diff --git a/{file_path} b/{file_path}\n"
@@ -45,7 +45,6 @@ def test_commit_size_guard_invalid_value_uses_default(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("GIT_AI_MAX_DIFF_BYTES", "not-a-number")
-    # default is 900_000; small diff should pass through
     diff = _huge_diff("foo.txt", 1000)
     system, user = build_commit_prompt(diff)
     assert system

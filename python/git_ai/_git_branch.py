@@ -16,16 +16,10 @@ from ._git import (
 
 _BASE_CANDIDATE_NAMES = ("main", "master", "dev")
 
-# Caps the fork-parent heuristic so thousands of stale remote branches can't
-# stall a commit. Branches are taken most-recently-committed first.
 _MAX_ENUMERATED_BRANCHES = 50
 
-# Each churn-classified commit costs a `git show` plus a `git blame` per
-# modified file; over the cap, churn detection is skipped entirely.
 _MAX_CHURN_COMMITS = 50
 
-# The content fingerprint diffs the whole branch; over the cap the rebase
-# fast path is skipped rather than paying for a huge `git log -p`.
 _MAX_CONTENT_ID_COMMITS = 200
 
 _HUNK_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+")
@@ -127,8 +121,6 @@ def base_warnings(
             f"shows already-merged work."
         )
 
-    # Fork detection needs a named branch — on detached HEAD "branch looks
-    # forked from 'X'" is nonsense and contradicts the caller's own warning.
     base_ref = origin_ref if has_origin else (base_branch if has_local else None)
     if base_ref and current_branch is not None:
         fork = _nearest_fork_parent(repo_path, current_branch)
@@ -281,8 +273,6 @@ def _branch_ahead_behind(
             ref_only, head_only = int(parts[0]), int(parts[1])
         except ValueError:
             continue
-        # `ahead-behind:HEAD` prints "<ref-ahead-of-HEAD> <HEAD-ahead-of-ref>",
-        # i.e. ref-only then HEAD-only — our (ahead=HEAD-only, behind=ref-only).
         rows.append((ref, head_only, ref_only))
         if len(rows) >= _MAX_ENUMERATED_BRANCHES:
             break
@@ -439,8 +429,6 @@ def branch_content_id(
     None (no git failure surfaced) on an empty range, a range over
     ``max_commits``, or any git error — callers treat it as "no match".
     """
-    # Counted --no-merges so a merge-heavy branch doesn't trip the cap on
-    # commits that carry no message of their own.
     count = _count_range(repo_path, f"{base_ref}..HEAD", no_merges=True)
     if not count or count > max_commits:
         return None
@@ -467,9 +455,6 @@ def branch_content_id(
     if messages is None:
         return None
     payload = _normalize_diff_position(diff) + "\0" + messages
-    # surrogateescape both ways: git calls any NUL-free file text, so a latin-1
-    # source file puts undecodable bytes in the diff. Round-tripping them keeps
-    # the fingerprint lossless where a replacement char would collide.
     return hashlib.sha256(payload.encode("utf-8", "surrogateescape")).hexdigest()
 
 
@@ -572,7 +557,7 @@ def get_branch_churn_subjects(
     for commit in commits:
         ranges = _commit_preimage_ranges(repo_path, commit)
         if not ranges:
-            continue  # parse failure or pure-addition commit → not churn
+            continue
         branch_local = True
         for file, start, count in ranges:
             shas = _blame_introducers(repo_path, f"{commit}^", file, start, count)

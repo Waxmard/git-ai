@@ -25,8 +25,14 @@ jobs:
           enable-cache: true
           cache-dependency-glob: "uv.lock"
 
+      - name: Audit locked deps (uv)
+        run: uv audit --locked
+
       - name: Install dependencies
         run: uv sync --locked
+
+      - name: No comments
+        run: python3 scripts/check-comments.py
 
       - name: Lint (ruff)
         run: make py-lint

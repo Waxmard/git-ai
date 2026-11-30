@@ -33,8 +33,6 @@ def _cmd_prepare(args: argparse.Namespace) -> int:
         elif isinstance(value, bool):
             rendered = "true" if value else "false"
         elif isinstance(value, list):
-            # Commit subjects and warning strings are single-line, so
-            # newline-join is a safe delimiter _read_subjects can split apart.
             rendered = "\n".join(str(item) for item in value)
         elif key == "existing_pr":
             rendered = neutralize_references(str(value))

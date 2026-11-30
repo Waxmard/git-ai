@@ -17,12 +17,8 @@ _SECTIONS: list[tuple[str, str]] = [
     ("Build", "build"),
 ]
 
-# Header for the trailing block of commits that only refine code introduced
-# earlier in the same branch. The prompt instructs the model to fold these into
-# the section they refine rather than emit them as their own section.
 _CHURN_HEADER = "Intra-branch refinements"
 
-# Matches `type` or `type(scope)` or `type!` etc. — captures the leading type.
 _TYPE_RE = re.compile(r"^([a-zA-Z]+)(?:\([^)]*\))?!?:\s*(.*)$")
 
 

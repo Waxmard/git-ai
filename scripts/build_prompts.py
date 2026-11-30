@@ -10,6 +10,9 @@ one template can render several prompts that differ in a single passage.
 NO header comment is prepended: a generated prompt is fed verbatim to an LLM,
 so any extra text would alter behavior.
 
+commit.txt is not rendered here (it shares no text with the PR prompts); edit it
+directly in python/git_ai/prompts/.
+
 Usage:
     build_prompts.py --write    # render every template to its output
     build_prompts.py --check    # exit non-zero if any generated file is stale
@@ -25,12 +28,6 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SRC = REPO_ROOT / "prompts" / "src"
 OUT = REPO_ROOT / "python" / "git_ai" / "prompts"
 
-# commit.txt is deliberately absent — it shares no verbatim text with the PR
-# prompts, so it's edited directly in python/git_ai/prompts/.
-# Each entry maps an output file to its template plus the partials its
-# {{ var:... }} slots resolve to. The two update templates render twice: the
-# `-incremental` output declares that its context is only the commits since
-# <existing_pr>, the other that it is the whole branch.
 TEMPLATES: dict[str, tuple[str, dict[str, str]]] = {
     "pr-two-pass.txt": ("pr-two-pass.txt", {}),
     "pr-two-pass-update.txt": (

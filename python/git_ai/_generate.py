@@ -90,8 +90,6 @@ def strip_fences(text: str) -> str:
         and _FENCE_CLOSE_RE.fullmatch(lines[-1])
     ):
         lines = lines[1:-1]
-    # Unwrap a subject wrapped in an inline code span ("`feat: add x`"). Only a
-    # whole-line single span, so code spans inside a body survive.
     text = "\n".join(lines).strip()
     lines = text.split("\n")
     if lines:
@@ -577,9 +575,6 @@ def _fence_state(
 
 
 def _reflowable(lines: list[str], is_last: bool) -> bool:
-    # Only the final paragraph gets the trailer exemption: git reads trailers
-    # from the last block, and mid-body prose routinely opens "Verified: ...",
-    # which is ordinary text that should still wrap.
     if is_last and all(_TRAILER_LINE_RE.fullmatch(ln) for ln in lines):
         return False
     return all(
@@ -613,8 +608,6 @@ def wrap_commit_body(message: str, width: int = BODY_WRAP_WIDTH) -> str:
             out.append(block)
             continue
         lines = block.split("\n")
-        # A fenced block can span blank lines, which puts an interior stanza in
-        # its own paragraph with no fence marker of its own to spot it by.
         reflow = not fence and _reflowable(lines, i == last)
         fence = _fence_state(lines, fence)
         if not reflow:
@@ -691,15 +684,13 @@ def neutralize_references(text: str) -> str:
     out: list[str] = []
     fence: tuple[str, int] | None = None
     indented = False
-    prev_blank = True  # a document that opens indented is an indented code block
+    prev_blank = True
     for line in text.split("\n"):
         before = fence
         fence = _fence_state([line], fence)
         if before or fence:
             indented = False
         elif line.strip():
-            # A code block cannot interrupt a paragraph, so only a blank line
-            # opens one; a blank line inside keeps it open.
             indented = bool(_INDENTED_CODE_RE.match(line)) and (indented or prev_blank)
         verbatim = before or fence or indented
         out.append(line if verbatim else _neutralize_refs_inline(line))

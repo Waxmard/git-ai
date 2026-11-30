@@ -69,9 +69,6 @@ def build_mr_prompt_input(
             line[len("GITAI_COMMIT ") :] if line.startswith("GITAI_COMMIT ") else line
             for line in log.splitlines()
         )
-        # An empty <commit_log> is omitted, not emitted blank: the prompt names
-        # the tag as authoritative context, so a present-but-empty one asserts
-        # "this branch has no commits" to a caller that merely passed no log.
         log_block = (
             f"<commit_log>\n{clean_log}\n</commit_log>\n" if clean_log.strip() else ""
         )
