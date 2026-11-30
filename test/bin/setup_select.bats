@@ -331,8 +331,43 @@ EOF
   refute_line "[vertex-gemini@b]"
 }
 
+# Numbered rows here are: 1) sentinel  2) b (current)  3) custom.
+@test "_setup_change_vertex_projects: a repeated id in the custom row yields one section" {
+  printf '[vertex-gemini@b]\n' >"$CONF"
+  local stub; stub="$(mktemp -d)"
+  printf '#!/bin/sh\nexit 1\n' >"${stub}/gcloud"
+  chmod +x "${stub}/gcloud"
+  run bash -c '
+    export PATH="'"${stub}"':$PATH"
+    source "'"${REPO_ROOT}"'/lib/ai-common.sh"
+    source "'"${REPO_ROOT}"'/bin/git-ai"
+    _setup_suggest_models() { :; }
+    printf "2 3\na, a\n" | GIT_AI_NO_FZF=1 _setup_change_vertex_projects "'"$CONF"'"
+  '
+  rm -rf "$stub"
+  assert_success
+  run grep -cFx "[vertex-gemini@a]" "$CONF"
+  assert_output 1
+}
+
+@test "_setup_change_vertex_projects: the older shared layout is refused before any picker opens" {
+  printf '[vertex-anthropic]\nproject = x\n' >"$CONF"
+  local marker="${XDG_CONFIG_HOME}/picker-ran" before; before="$(cat "$CONF")"
+  run bash -c '
+    source "'"${REPO_ROOT}"'/lib/ai-common.sh"
+    source "'"${REPO_ROOT}"'/bin/git-ai"
+    _setup_gcloud_projects() { touch "'"$marker"'"; }
+    _setup_multiselect() { touch "'"$marker"'"; }
+    _setup_change_vertex_projects "'"$CONF"'"
+  '
+  assert_failure
+  assert_output --partial "older shared layout"
+  [[ ! -e "$marker" ]]
+  assert_equal "$(cat "$CONF")" "$before"
+}
+
 @test "_setup_change_vertex_projects: cancelling keeps the current list" {
-  printf '[vertex]\nprojects = a, b\n' >"$CONF"
+  printf '[vertex-gemini@a]\n\n[vertex-gemini@b]\n' >"$CONF"
   local stub; stub="$(mktemp -d)"
   printf '#!/bin/sh\nexit 1\n' >"${stub}/gcloud"
   chmod +x "${stub}/gcloud"
@@ -346,13 +381,13 @@ EOF
   assert_success
   assert_output --partial "Vertex projects unchanged: a, b"
   run cat "$CONF"
-  assert_line "projects = a, b"
+  assert_line "[vertex-gemini@a]"
 }
 
 # A projectless vertex cannot run, so the sentinel row keeps the list rather
 # than clearing it (unlike the model editor).
 @test "_setup_change_vertex_projects: selecting only the sentinel keeps the list" {
-  printf '[vertex]\nprojects = a, b\n' >"$CONF"
+  printf '[vertex-gemini@a]\n\n[vertex-gemini@b]\n' >"$CONF"
   local stub; stub="$(mktemp -d)"
   printf '#!/bin/sh\nexit 1\n' >"${stub}/gcloud"
   chmod +x "${stub}/gcloud"
@@ -366,7 +401,7 @@ EOF
   assert_success
   assert_output --partial "Vertex projects unchanged: a, b"
   run cat "$CONF"
-  assert_line "projects = a, b"
+  assert_line "[vertex-gemini@b]"
 }
 
 # --- per-project vertex models (scoped writes) ---
