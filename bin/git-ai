@@ -20,6 +20,7 @@ save_cached_pr() {
   local output="$4"
   local head_sha="${5:-}"
   local content_id="${6:-}"
+  local suggested_branch="${7:-}"
   local output_file
   output_file=$(mktemp) || return 1
   printf '%s\n' "$output" >"$output_file"
@@ -35,6 +36,9 @@ save_cached_pr() {
   fi
   if [[ -n "$content_id" ]]; then
     save_cmd+=(--content-id "$content_id")
+  fi
+  if [[ -n "$suggested_branch" ]]; then
+    save_cmd+=(--suggested-branch "$suggested_branch")
   fi
   "${save_cmd[@]}" || {
       rm -f "$output_file"
@@ -217,12 +221,13 @@ cmd_commit() {
 
 cmd_pr() {
   require_python
-  local PROVIDER MODEL BASE FRESH FROM_SHA
+  local PROVIDER MODEL BASE FRESH FROM_SHA BRANCH_FILE
   PROVIDER=""
   MODEL=""
   BASE=""
   FRESH=false
   FROM_SHA=""
+  BRANCH_FILE=""
 
   while [[ $# -gt 0 ]]; do
     case $1 in
@@ -236,6 +241,11 @@ cmd_pr() {
         ;;
       --from-sha)
         FROM_SHA="$2"
+        shift 2
+        ;;
+      --branch-file)
+        [[ $# -ge 2 ]] || die "--branch-file requires a path"
+        BRANCH_FILE="$2"
         shift 2
         ;;
       *)
@@ -313,7 +323,7 @@ cmd_pr() {
     }
   printf '%s\n' "$PREP_OUTPUT" >"$PREP_FILE"
   # Variables set by the sourced prep file
-  local CURRENT_BRANCH HEAD_SHA EXISTING_PR CONTENT_ID NO_CHANGES WARNINGS PROMPT INPUT
+  local CURRENT_BRANCH HEAD_SHA EXISTING_PR CONTENT_ID NO_CHANGES SUGGESTED_BRANCH WARNINGS PROMPT INPUT
   # shellcheck disable=SC1090
   source "$PREP_FILE"
   rm -f "$PREP_FILE"
@@ -327,6 +337,9 @@ cmd_pr() {
   if [[ "$NO_CHANGES" == "true" ]]; then
     echo "git-ai: no new commits since last generation, using cached output (use --fresh to regenerate)" >&2
     _is_interactive && _copy_to_clipboard "$EXISTING_PR"
+    if [[ -n "$BRANCH_FILE" ]]; then
+      printf '%s\n' "${SUGGESTED_BRANCH:-}" >"$BRANCH_FILE"
+    fi
     printf '%s\n' "$EXISTING_PR"
     return 0
   fi
@@ -335,12 +348,23 @@ cmd_pr() {
     echo "git-ai: updating existing PR draft for ${CURRENT_BRANCH} (use --fresh to regenerate)" >&2
   fi
 
-  local OUTPUT
+  local OUTPUT branch_tmp rc
   OUTPUT=$(run_provider pr "$PROVIDER" "$PROMPT" "$INPUT" "$MODEL") || exit $?
-  OUTPUT=$("${GIT_AI_PYTHON:-python3}" "${GIT_AI_PKG_DIR}/_pr_repo_cli.py" format <<<"$OUTPUT") || exit $?
+  branch_tmp=$(mktemp) || die "failed to allocate temp file"
+  OUTPUT=$("${GIT_AI_PYTHON:-python3}" "${GIT_AI_PKG_DIR}/_pr_repo_cli.py" format --branch-file "$branch_tmp" <<<"$OUTPUT")
+  rc=$?
+  if [[ $rc -ne 0 ]]; then
+    rm -f "$branch_tmp"
+    exit "$rc"
+  fi
+  SUGGESTED_BRANCH=$(_trim "$(<"$branch_tmp")")
+  rm -f "$branch_tmp"
+  if [[ -n "$BRANCH_FILE" ]]; then
+    printf '%s\n' "$SUGGESTED_BRANCH" >"$BRANCH_FILE"
+  fi
   save_last_message pr "$OUTPUT"
   if [[ -n "$CURRENT_BRANCH" ]]; then
-    save_cached_pr "$GIT_DIR" "$CURRENT_BRANCH" "$BASE" "$OUTPUT" "$HEAD_SHA" "${CONTENT_ID:-}" ||
+    save_cached_pr "$GIT_DIR" "$CURRENT_BRANCH" "$BASE" "$OUTPUT" "$HEAD_SHA" "${CONTENT_ID:-}" "$SUGGESTED_BRANCH" ||
       die "failed to save PR cache for branch ${CURRENT_BRANCH} against ${BASE}"
   fi
   _is_interactive && _copy_to_clipboard "$OUTPUT"

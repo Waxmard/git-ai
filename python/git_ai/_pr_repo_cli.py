@@ -13,7 +13,12 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     __package__ = "git_ai"
 
-from ._generate import build_mr_prompt, neutralize_references, parse_mr_response
+from ._generate import (
+    build_mr_prompt,
+    neutralize_references,
+    parse_mr_response,
+    parse_mr_response_with_branch,
+)
 from ._git import get_repo_root
 from ._instructions import load_repo_instructions
 from ._pr_incremental import prepare_repo_pr_context, save_cached_pr
@@ -47,6 +52,7 @@ def _cmd_prepare(args: argparse.Namespace) -> int:
         "EXISTING_PR": existing_pr,
         "CONTENT_ID": context.content_id or "",
         "NO_CHANGES": "true" if context.no_changes else "false",
+        "SUGGESTED_BRANCH": context.suggested_branch or "",
         "WARNINGS": "\n".join(context.warnings),
         "PROMPT": prompt.rstrip("\n"),
         "INPUT": user_input.rstrip("\n"),
@@ -65,12 +71,22 @@ def _cmd_save(args: argparse.Namespace) -> int:
         output,
         args.head_sha,
         args.content_id,
+        args.suggested_branch,
     )
     return 0
 
 
 def _cmd_format(args: argparse.Namespace) -> int:
-    sys.stdout.write(parse_mr_response(sys.stdin.read()))
+    raw = sys.stdin.read()
+    if args.branch_file:
+        parsed = parse_mr_response_with_branch(raw)
+        Path(args.branch_file).write_text(
+            f"{parsed.branch_name}\n" if parsed.branch_name else "",
+            encoding="utf-8",
+        )
+        sys.stdout.write(parsed.text)
+    else:
+        sys.stdout.write(parse_mr_response(raw))
     return 0
 
 
@@ -92,9 +108,11 @@ def main(argv: list[str] | None = None) -> int:
     save.add_argument("--output-file", required=True)
     save.add_argument("--head-sha")
     save.add_argument("--content-id")
+    save.add_argument("--suggested-branch")
     save.set_defaults(func=_cmd_save)
 
     fmt = sub.add_parser("format")
+    fmt.add_argument("--branch-file")
     fmt.set_defaults(func=_cmd_format)
 
     args = parser.parse_args(argv)

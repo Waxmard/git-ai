@@ -18,6 +18,7 @@ from git_ai import (
     load_cached_content_id,
     load_cached_pr,
     load_cached_pr_sha,
+    load_cached_suggested_branch,
     parse_mr_response,
     prepare_repo_pr_context,
     prune_pr_cache,
@@ -596,3 +597,59 @@ def test_prepare_declares_incremental_scope_from_an_explicit_previous_sha(
     )
 
     assert ctx.diff_scope == "since_existing"
+
+
+def test_suggested_branch_persists_across_exact_and_rebase_cache_hits(
+    tmp_path: Path,
+) -> None:
+    repo = _rebase_repo(tmp_path)
+    git_dir = get_git_dir(repo)
+    head_sha = get_head_sha(repo)
+    ctx_initial = prepare_repo_pr_context(repo, base_branch="main")
+    save_cached_pr(
+        git_dir,
+        "feature/test",
+        "main",
+        "feat: long title that would otherwise be derived\n\nbody",
+        head_sha,
+        ctx_initial.content_id,
+        "feat/short-name",
+    )
+    assert (
+        load_cached_suggested_branch(git_dir, "feature/test", "main")
+        == "feat/short-name"
+    )
+
+    ctx_exact = prepare_repo_pr_context(repo, base_branch="main")
+    assert ctx_exact.no_changes is True
+    assert ctx_exact.suggested_branch == "feat/short-name"
+
+    _move_main_and_rebase(repo)
+    ctx_rebased = prepare_repo_pr_context(repo, base_branch="main")
+    assert ctx_rebased.no_changes is True
+    assert ctx_rebased.suggested_branch == "feat/short-name"
+    assert (
+        load_cached_suggested_branch(git_dir, "feature/test", "main")
+        == "feat/short-name"
+    )
+
+
+def test_pre_upgrade_cache_without_suggested_branch_derives_from_title(
+    tmp_path: Path,
+) -> None:
+    repo = _make_repo(tmp_path)
+    _commit(repo, "one.txt", "one\n", "feat: add first")
+    git_dir = get_git_dir(repo)
+    head_sha = get_head_sha(repo)
+    save_cached_pr(
+        git_dir,
+        "feature/test",
+        "main",
+        "feat: show EV spread picks with changes versus your spread\n\nbody",
+        head_sha,
+    )
+    assert load_cached_suggested_branch(git_dir, "feature/test", "main") is None
+
+    ctx = prepare_repo_pr_context(repo, base_branch="main")
+    assert ctx.no_changes is True
+    assert ctx.suggested_branch == "feat/show-ev-spread-picks-with"

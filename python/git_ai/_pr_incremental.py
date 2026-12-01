@@ -8,6 +8,7 @@ import time
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+from ._branch_name import derive_branch_name
 from ._git import (
     check_git_repo,
     get_commit_log,
@@ -48,6 +49,7 @@ class RepoPrContext:
     warnings: list[str] = field(default_factory=list)
     content_id: str | None = None
     diff_scope: DiffScope = "since_existing"
+    suggested_branch: str | None = None
 
 
 def _read_cache(
@@ -80,6 +82,13 @@ def load_cached_content_id(
     return (text or "").strip() or None
 
 
+def load_cached_suggested_branch(
+    git_dir: str | Path, branch_name: str, base_branch: str
+) -> str | None:
+    text = _read_cache(git_dir, branch_name, base_branch, "suggested-branch")
+    return (text or "").strip() or None
+
+
 def save_cached_pr(
     git_dir: str | Path,
     branch_name: str,
@@ -87,6 +96,7 @@ def save_cached_pr(
     output: str,
     head_sha: str | None = None,
     content_id: str | None = None,
+    suggested_branch: str | None = None,
 ) -> None:
     """Write ``output`` and its provenance to the branch's cache entry.
 
@@ -106,6 +116,10 @@ def save_cached_pr(
         content_id_path.write_text(f"{content_id}\n", encoding="utf-8")
     else:
         content_id_path.unlink(missing_ok=True)
+    if suggested_branch:
+        (cache_dir / "suggested-branch").write_text(
+            f"{suggested_branch}\n", encoding="utf-8"
+        )
 
 
 def prune_pr_cache(git_dir: str | Path) -> None:
@@ -294,6 +308,19 @@ def prepare_repo_pr_context(
         no_changes=True,
         warnings=warnings,
     )
+
+    def _cached_branch() -> str | None:
+        cached = (
+            load_cached_suggested_branch(git_dir, current_branch, base_branch)
+            if current_branch
+            else None
+        )
+        if cached:
+            return cached
+        if effective_existing:
+            return derive_branch_name(effective_existing) or None
+        return None
+
     if history_rewritten:
         content_id, warning, rewritten_unchanged = _rewritten_cache_check(
             repo_path,
@@ -314,11 +341,15 @@ def prepare_repo_pr_context(
                     head_sha,
                     content_id,
                 )
-            return replace(context, content_id=content_id)
+            return replace(
+                context, content_id=content_id, suggested_branch=_cached_branch()
+            )
 
     commit_log = get_commit_log(repo_path, diff_ref)
     if input_base != base_branch and effective_existing and not commit_log.strip():
-        return replace(context, content_id=content_id)
+        return replace(
+            context, content_id=content_id, suggested_branch=_cached_branch()
+        )
 
     if input_base == base_branch and not commit_log.strip():
         raise RuntimeError(f"No commits ahead of {base_branch}")

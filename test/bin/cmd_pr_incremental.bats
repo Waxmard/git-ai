@@ -2,6 +2,7 @@
 load '../helpers/common'
 
 setup() {
+  bats_require_minimum_version 1.5.0
   load_bats_libs
   TEST_REPO="$(mktemp -d)"
   git -C "$TEST_REPO" init -q -b main
@@ -122,4 +123,36 @@ teardown() {
 
   assert_success
   assert_output --partial "add second"
+}
+
+@test "cmd_pr: --branch-file writes sanitized branch on fresh and cached runs" {
+  run_provider() {
+    printf '===TITLE===\nfeat: add branch name flag\n===BRANCH===\nfeat/branch-name-flag\n===BODY===\nAdds flag.\n===END===\n'
+  }
+  export -f run_provider
+
+  local bf1="${TEST_REPO}/branch-1.txt"
+  local bf2="${TEST_REPO}/branch-2.txt"
+
+  run --separate-stderr cmd_pr codex gpt-5.4-mini --base main --branch-file "$bf1"
+  assert_success
+  assert_output $'feat: add branch name flag\n\nAdds flag.'
+  refute_output --partial "===BRANCH==="
+  run cat "$bf1"
+  assert_output "feat/branch-name-flag"
+
+  run_provider() { printf 'SHOULD_NOT_RUN'; }
+  export -f run_provider
+
+  run --separate-stderr cmd_pr codex gpt-5.4-mini --base main --branch-file "$bf2"
+  assert_success
+  assert_output $'feat: add branch name flag\n\nAdds flag.'
+  run cat "$bf2"
+  assert_output "feat/branch-name-flag"
+}
+
+@test "cmd_pr: --branch-file without path fails" {
+  run cmd_pr codex gpt-5.4-mini --base main --branch-file
+  assert_failure
+  assert_output --partial "--branch-file requires a path"
 }

@@ -31,3 +31,12 @@ cache_dir() { printf '%s/pr-cache/%s' "$GIT_DIR" "$(printf '%s\n%s\n' "$1" "$2" 
   run cat "${dir}/branch-name"
   assert_output "feature/new"
 }
+
+@test "save_cached_pr: forwards optional suggested branch to python cache" {
+  save_cached_pr "$GIT_DIR" "feature/new" "main" "feat: my pr title" "abc123def456" "content-fingerprint" "feat/my-pr"
+  local dir
+  dir="$(cache_dir "feature/new" "main")"
+  run cat "${dir}/suggested-branch"
+  assert_success
+  assert_output "feat/my-pr"
+}

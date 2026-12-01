@@ -1,8 +1,14 @@
 """Provider-agnostic prompt/styling toolkit for LLM-powered git workflows."""
 
+from ._branch_name import (
+    BRANCH_NAME_LIMIT,
+    derive_branch_name,
+    sanitize_branch_name,
+)
 from ._generate import (
     BODY_WRAP_WIDTH,
     SUBJECT_LIMIT,
+    MrResponse,
     SubjectTrim,
     build_commit_prompt,
     build_mr_prompt,
@@ -11,6 +17,7 @@ from ._generate import (
     neutralize_references,
     parse_commit_response,
     parse_mr_response,
+    parse_mr_response_with_branch,
     strip_fences,
     wrap_commit_body,
 )
@@ -42,6 +49,7 @@ from ._pr_incremental import (
     load_cached_content_id,
     load_cached_pr,
     load_cached_pr_sha,
+    load_cached_suggested_branch,
     prepare_repo_pr_context,
     prune_pr_cache,
     save_cached_pr,
@@ -51,8 +59,10 @@ from ._pr_render import render_pr_diff, summarize_pr_changes
 
 __all__ = [
     "BODY_WRAP_WIDTH",
+    "BRANCH_NAME_LIMIT",
     "SUBJECT_LIMIT",
     "DiffScope",
+    "MrResponse",
     "RepoPrContext",
     "SubjectTrim",
     "branch_content_id",
@@ -60,6 +70,7 @@ __all__ = [
     "build_mr_prompt",
     "build_repo_commit_prompt",
     "check_git_repo",
+    "derive_branch_name",
     "derive_diff_stat",
     "enforce_subject_limit",
     "format_branch_context",
@@ -80,14 +91,17 @@ __all__ = [
     "load_cached_content_id",
     "load_cached_pr",
     "load_cached_pr_sha",
+    "load_cached_suggested_branch",
     "load_repo_instructions",
     "neutralize_references",
     "parse_commit_response",
     "parse_mr_response",
+    "parse_mr_response_with_branch",
     "prepare_repo_pr_context",
     "prune_pr_cache",
     "render_pr_diff",
     "resolve_commit_base",
+    "sanitize_branch_name",
     "save_cached_pr",
     "strip_fences",
     "summarize_pr_changes",
