@@ -1,8 +1,8 @@
 #!/usr/bin/env bats
+bats_require_minimum_version 1.5.0
 load '../helpers/common'
 
 setup() {
-  bats_require_minimum_version 1.5.0
   load_bats_libs
   TEST_REPO="$(mktemp -d)"
   git -C "$TEST_REPO" init -q -b main
@@ -151,8 +151,11 @@ teardown() {
   assert_output "feat/branch-name-flag"
 }
 
-@test "cmd_pr: --branch-file without path fails" {
-  run cmd_pr codex gpt-5.4-mini --base main --branch-file
-  assert_failure
-  assert_output --partial "--branch-file requires a path"
+@test "cmd_pr: value flags without a value fail" {
+  local flag
+  for flag in --base --from-sha --branch-file; do
+    run cmd_pr codex gpt-5.4-mini "$flag"
+    assert_failure
+    assert_output --partial "${flag} requires"
+  done
 }

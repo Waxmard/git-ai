@@ -116,10 +116,11 @@ def save_cached_pr(
         content_id_path.write_text(f"{content_id}\n", encoding="utf-8")
     else:
         content_id_path.unlink(missing_ok=True)
+    suggested_branch_path = cache_dir / "suggested-branch"
     if suggested_branch:
-        (cache_dir / "suggested-branch").write_text(
-            f"{suggested_branch}\n", encoding="utf-8"
-        )
+        suggested_branch_path.write_text(f"{suggested_branch}\n", encoding="utf-8")
+    else:
+        suggested_branch_path.unlink(missing_ok=True)
 
 
 def prune_pr_cache(git_dir: str | Path) -> None:
@@ -332,6 +333,7 @@ def prepare_repo_pr_context(
         )
         warnings.append(warning)
         if rewritten_unchanged:
+            suggested_branch = _cached_branch()
             if current_branch and effective_existing:
                 save_cached_pr(
                     git_dir,
@@ -340,9 +342,10 @@ def prepare_repo_pr_context(
                     effective_existing,
                     head_sha,
                     content_id,
+                    suggested_branch,
                 )
             return replace(
-                context, content_id=content_id, suggested_branch=_cached_branch()
+                context, content_id=content_id, suggested_branch=suggested_branch
             )
 
     commit_log = get_commit_log(repo_path, diff_ref)

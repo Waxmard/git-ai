@@ -107,7 +107,7 @@ git-ai commit [auth-method] [model-id]
 Generate a PR title and body from the current branch.
 
 ```bash
-git-ai pr [auth-method] [model-id] [--base <branch>] [--fresh] [--from-sha <commit>]
+git-ai pr [auth-method] [model-id] [--base <branch>] [--fresh] [--from-sha <commit>] [--branch-file <path>]
 git-ai mr [...]   # alias for pr
 ```
 
@@ -120,6 +120,7 @@ git-ai mr [...]   # alias for pr
 - Cache entries for branches you've since deleted are pruned automatically
 - Use `--fresh` to ignore the saved output and regenerate from scratch
 - Use `--from-sha` to override the saved HEAD and regenerate only from commits after a specific prior generated commit
+- Use `--branch-file <path>` to also write a suggested short branch name (`<type>/<slug>`, at most 35 characters) to that file; stdout is unchanged
 - In an interactive terminal, copies the generated title + body to the system clipboard
 - Uses your configured default (from `git-ai setup`) or the interactive picker; pass an auth method to override
 - All auth methods default to a stronger model when `model-id` is omitted
@@ -243,6 +244,8 @@ else:
             ctx.content_id,
         )
 ```
+
+To also get a short branch name, call `git_ai.parse_mr_response_with_branch(raw)`: it returns `.text` (the same text as `parse_mr_response`) and `.branch_name`. Pass the name as `save_cached_pr(..., suggested_branch=...)` and `prepare_repo_pr_context` returns it as `ctx.suggested_branch` on cache hits; saving without it clears the stored name.
 
 `prepare_repo_pr_context` reuses `.git/pr-cache/` automatically, sets `no_changes=True` when `HEAD` matches the cached SHA — or when a rebase/amend rewrote the branch without changing `ctx.content_id`, its diff-and-message content fingerprint — so callers can skip the LLM entirely, and narrows the `diff`/`commit_log` to commits after the last generated `HEAD` when possible — reporting which it did as `ctx.diff_scope`, to forward straight to `build_mr_prompt`. Pass `fresh=True` to bypass the cache for one call, or `previous_head_sha=` to override the cached incremental base explicitly.
 

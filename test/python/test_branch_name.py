@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import io
-from pathlib import Path
+import shlex
 
 import pytest
 from git_ai import (
@@ -140,8 +140,8 @@ def test_parse_mr_response_with_branch_enforces_limit_and_falls_back() -> None:
     assert parsed_empty.branch_name == "chore/tighten-lint-rules"
 
 
-def test_pr_repo_cli_format_branch_file(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+def test_pr_repo_cli_format_shell(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     raw = (
         "===TITLE===\n"
@@ -152,13 +152,12 @@ def test_pr_repo_cli_format_branch_file(
         "Adds --branch-file.\n"
         "===END===\n"
     )
-    branch_file = tmp_path / "branch.txt"
     monkeypatch.setattr("sys.stdin", io.StringIO(raw))
 
-    rc = pr_repo_cli_main(["format", "--branch-file", str(branch_file)])
+    rc = pr_repo_cli_main(["format", "--shell"])
 
     assert rc == 0
-    assert capsys.readouterr().out == (
-        "feat: add branch name support\n\nAdds --branch-file."
-    )
-    assert branch_file.read_text(encoding="utf-8") == "feat/branch-name-support\n"
+    assert shlex.split(capsys.readouterr().out) == [
+        "OUTPUT=feat: add branch name support\n\nAdds --branch-file.",
+        "SUGGESTED_BRANCH=feat/branch-name-support",
+    ]

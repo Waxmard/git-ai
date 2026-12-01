@@ -28,7 +28,7 @@ Templates pull shared prose in with `include:partials/<name>.txt`, so wording th
 
 Parsing:
 
-- PR prompts wrap the answer in `===TITLE===` / `===BODY===` / `===END===` markers. `parse_mr_response` (`_extract_pr_sections`) slices those out, discarding any preamble before `===TITLE===` or chatter after `===END===`, and falls back to the raw fence-stripped text when the opening markers are absent.
+- PR prompts wrap the answer in `===TITLE===` / `===BRANCH===` / `===BODY===` / `===END===` markers. `parse_mr_response` (`_extract_pr_sections`) slices them out, dropping text before `===TITLE===` and after `===END===`, and falls back to the fence-stripped text without the opening markers.
 - `commit.txt` wraps the message in `===COMMIT===` / `===END===` markers. `parse_commit_response` (`_extract_commit_message`) slices between them, falling back to the first Conventional Commits subject line onward when `===COMMIT===` is absent, and truncates any post-message continuation dump (markdown headings, tables, horizontal rules, echoed prompt XML tags, or standalone file-path headers) when `===END===` is omitted.
 - Both also run `_drop_trailing_noise`, stripping trailing `Co-Authored-By:` / `Generated with [...]` lines and stray `===WORD===` sentinels. Agent CLIs carry their own system prompt telling them to sign their work, and that outranks the git-ai prompt, so the trailer is removed after the fact rather than argued with. A response that is *only* trailers passes through untouched.
 - `strip_fences` unwraps a fence **only** when one opens the first line and closes the last — a PR body's own fenced blocks are content the `## Verification` and `## Deployment` sections depend on.
@@ -59,7 +59,7 @@ A post-exclude size guard (`GIT_AI_MAX_DIFF_BYTES`, default `900000`) hard-fails
 
 ## PR caching
 
-`git-ai pr` caches per `(branch, base)` pair under `.git/pr-cache/<key>/` (`last-output`, `last-head-sha`, `last-content-id`, `branch-name`).
+`git-ai pr` caches per `(branch, base)` in `.git/pr-cache/<key>/` (`last-output`, `last-head-sha`, `last-content-id`, `suggested-branch`, `branch-name`).
 
 - HEAD SHA matches the cached SHA → cached title/body reused, no LLM call.
 - New commits since the cache → the cached text is fed to the update-prompt variant so existing wording is preserved. `prepare_repo_pr_context` derives `diff_scope` from `input_base`: the cached SHA is still an ancestor, so `<diff>` and `<commit_log>` cover only `cached_sha..HEAD` and the `-incremental` prompt tells the model `<existing_pr>` is the only record of the earlier work. The plain `"branch"` variant is for paths that re-describe the whole branch, and is the only one allowed to prune content the branch no longer contains.

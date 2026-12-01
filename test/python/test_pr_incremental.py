@@ -406,6 +406,16 @@ def test_save_cached_pr_clears_a_stale_content_id(tmp_path: Path) -> None:
     assert load_cached_content_id(git_dir, "feature/test", "main") is None
 
 
+def test_save_cached_pr_clears_a_stale_suggested_branch(tmp_path: Path) -> None:
+    repo = _rebase_repo(tmp_path)
+    git_dir = get_git_dir(repo)
+    save_cached_pr(git_dir, "feature/test", "main", "first", "sha1", None, "feat/first")
+
+    save_cached_pr(git_dir, "feature/test", "main", "second", "sha2", None)
+
+    assert load_cached_suggested_branch(git_dir, "feature/test", "main") is None
+
+
 def test_prepare_advances_cached_sha_after_unchanged_rebase(tmp_path: Path) -> None:
     repo = _rebase_repo(tmp_path)
     _seed_cache(repo)

@@ -232,6 +232,7 @@ cmd_pr() {
   while [[ $# -gt 0 ]]; do
     case $1 in
       --base)
+        [[ $# -ge 2 ]] || die "--base requires a branch"
         BASE="$2"
         shift 2
         ;;
@@ -240,6 +241,7 @@ cmd_pr() {
         shift
         ;;
       --from-sha)
+        [[ $# -ge 2 ]] || die "--from-sha requires a commit"
         FROM_SHA="$2"
         shift 2
         ;;
@@ -348,17 +350,14 @@ cmd_pr() {
     echo "git-ai: updating existing PR draft for ${CURRENT_BRANCH} (use --fresh to regenerate)" >&2
   fi
 
-  local OUTPUT branch_tmp rc
-  OUTPUT=$(run_provider pr "$PROVIDER" "$PROMPT" "$INPUT" "$MODEL") || exit $?
-  branch_tmp=$(mktemp) || die "failed to allocate temp file"
-  OUTPUT=$("${GIT_AI_PYTHON:-python3}" "${GIT_AI_PKG_DIR}/_pr_repo_cli.py" format --branch-file "$branch_tmp" <<<"$OUTPUT")
-  rc=$?
-  if [[ $rc -ne 0 ]]; then
-    rm -f "$branch_tmp"
-    exit "$rc"
-  fi
-  SUGGESTED_BRANCH=$(_trim "$(<"$branch_tmp")")
-  rm -f "$branch_tmp"
+  local RAW FORMAT_OUTPUT FORMAT_FILE OUTPUT
+  RAW=$(run_provider pr "$PROVIDER" "$PROMPT" "$INPUT" "$MODEL") || exit $?
+  FORMAT_OUTPUT=$("${GIT_AI_PYTHON:-python3}" "${GIT_AI_PKG_DIR}/_pr_repo_cli.py" format --shell <<<"$RAW") || exit $?
+  FORMAT_FILE=$(mktemp) || die "failed to allocate temp file"
+  printf '%s\n' "$FORMAT_OUTPUT" >"$FORMAT_FILE"
+  # shellcheck disable=SC1090
+  source "$FORMAT_FILE"
+  rm -f "$FORMAT_FILE"
   if [[ -n "$BRANCH_FILE" ]]; then
     printf '%s\n' "$SUGGESTED_BRANCH" >"$BRANCH_FILE"
   fi

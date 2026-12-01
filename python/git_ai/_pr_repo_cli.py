@@ -24,6 +24,11 @@ from ._instructions import load_repo_instructions
 from ._pr_incremental import prepare_repo_pr_context, save_cached_pr
 
 
+def _write_shell_fields(fields: dict[str, str]) -> None:
+    for key, value in fields.items():
+        sys.stdout.write(f"{key}={shlex.quote(value)}\n")
+
+
 def _cmd_prepare(args: argparse.Namespace) -> int:
     context = prepare_repo_pr_context(
         args.repo_path,
@@ -57,8 +62,7 @@ def _cmd_prepare(args: argparse.Namespace) -> int:
         "PROMPT": prompt.rstrip("\n"),
         "INPUT": user_input.rstrip("\n"),
     }
-    for key, value in fields.items():
-        sys.stdout.write(f"{key}={shlex.quote(value)}\n")
+    _write_shell_fields(fields)
     return 0
 
 
@@ -78,13 +82,14 @@ def _cmd_save(args: argparse.Namespace) -> int:
 
 def _cmd_format(args: argparse.Namespace) -> int:
     raw = sys.stdin.read()
-    if args.branch_file:
+    if args.shell:
         parsed = parse_mr_response_with_branch(raw)
-        Path(args.branch_file).write_text(
-            f"{parsed.branch_name}\n" if parsed.branch_name else "",
-            encoding="utf-8",
+        _write_shell_fields(
+            {
+                "OUTPUT": parsed.text.rstrip("\n"),
+                "SUGGESTED_BRANCH": parsed.branch_name,
+            }
         )
-        sys.stdout.write(parsed.text)
     else:
         sys.stdout.write(parse_mr_response(raw))
     return 0
@@ -112,7 +117,7 @@ def main(argv: list[str] | None = None) -> int:
     save.set_defaults(func=_cmd_save)
 
     fmt = sub.add_parser("format")
-    fmt.add_argument("--branch-file")
+    fmt.add_argument("--shell", action="store_true")
     fmt.set_defaults(func=_cmd_format)
 
     args = parser.parse_args(argv)
