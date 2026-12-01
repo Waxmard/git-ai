@@ -61,6 +61,16 @@ render_pr_output() {
   rm -f "$old_tmp" "$new_tmp"
 }
 
+# _hint_suggested_branch CURRENT SUGGESTED: offer SUGGESTED on stderr while CURRENT is unpushed.
+_hint_suggested_branch() {
+  local current="$1" suggested="$2"
+  [[ -n "$current" && -n "$suggested" && "$suggested" != "$current" ]] || return 0
+  git rev-parse --verify --quiet "${current}@{upstream}" >/dev/null 2>&1 && return 0
+  git show-ref --verify --quiet "refs/remotes/origin/${current}" && return 0
+  git show-ref --verify --quiet "refs/heads/${suggested}" && return 0
+  echo "git-ai: suggested branch name: ${suggested} (rename with: git branch -m ${suggested})" >&2
+}
+
 # File mtime in epoch seconds; portable across GNU (stat -c) and BSD (stat -f).
 _file_mtime() {
   stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null
@@ -341,6 +351,8 @@ cmd_pr() {
     _is_interactive && _copy_to_clipboard "$EXISTING_PR"
     if [[ -n "$BRANCH_FILE" ]]; then
       printf '%s\n' "${SUGGESTED_BRANCH:-}" >"$BRANCH_FILE"
+    else
+      _hint_suggested_branch "${CURRENT_BRANCH:-}" "${SUGGESTED_BRANCH:-}"
     fi
     printf '%s\n' "$EXISTING_PR"
     return 0
@@ -360,6 +372,8 @@ cmd_pr() {
   rm -f "$FORMAT_FILE"
   if [[ -n "$BRANCH_FILE" ]]; then
     printf '%s\n' "$SUGGESTED_BRANCH" >"$BRANCH_FILE"
+  else
+    _hint_suggested_branch "${CURRENT_BRANCH:-}" "$SUGGESTED_BRANCH"
   fi
   save_last_message pr "$OUTPUT"
   if [[ -n "$CURRENT_BRANCH" ]]; then

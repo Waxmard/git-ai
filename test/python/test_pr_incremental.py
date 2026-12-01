@@ -644,6 +644,45 @@ def test_suggested_branch_persists_across_exact_and_rebase_cache_hits(
     )
 
 
+def test_prepare_carries_cache_across_branch_rename(tmp_path: Path) -> None:
+    repo = _rebase_repo(tmp_path)
+    git_dir = get_git_dir(repo)
+    save_cached_pr(
+        git_dir,
+        "feature/test",
+        "main",
+        "feat: title\n\nbody",
+        get_head_sha(repo),
+        None,
+        "feat/short-name",
+    )
+    _git(repo, "branch", "-m", "feat/short-name")
+
+    ctx = prepare_repo_pr_context(repo, base_branch="main")
+
+    assert ctx.no_changes is True
+    assert ctx.existing_pr == "feat: title\n\nbody"
+    assert ctx.suggested_branch == "feat/short-name"
+    assert load_cached_pr(git_dir, "feature/test", "main") is None
+
+
+def test_prepare_does_not_adopt_cache_of_a_branch_that_still_exists(
+    tmp_path: Path,
+) -> None:
+    repo = _rebase_repo(tmp_path)
+    git_dir = get_git_dir(repo)
+    save_cached_pr(
+        git_dir, "feature/test", "main", "feat: title\n\nbody", get_head_sha(repo)
+    )
+    _git(repo, "checkout", "-q", "-b", "other")
+
+    ctx = prepare_repo_pr_context(repo, base_branch="main")
+
+    assert ctx.no_changes is False
+    assert ctx.existing_pr is None
+    assert load_cached_pr(git_dir, "feature/test", "main") == "feat: title\n\nbody"
+
+
 def test_pre_upgrade_cache_without_suggested_branch_derives_from_title(
     tmp_path: Path,
 ) -> None:

@@ -151,6 +151,38 @@ teardown() {
   assert_output "feat/branch-name-flag"
 }
 
+@test "cmd_pr: hints the suggested branch only while unpushed, and keeps the draft across the rename" {
+  run_provider() {
+    printf '===TITLE===\nfeat: add branch name flag\n===BRANCH===\nfeat/branch-name-flag\n===BODY===\nAdds flag.\n===END===\n'
+  }
+  export -f run_provider
+  local hint="git-ai: suggested branch name: feat/branch-name-flag (rename with: git branch -m feat/branch-name-flag)"
+
+  run --separate-stderr cmd_pr codex gpt-5.4-mini --base main
+  assert_success
+  assert_output $'feat: add branch name flag\n\nAdds flag.'
+  assert_stderr --partial "$hint"
+
+  run --separate-stderr cmd_pr codex gpt-5.4-mini --base main --branch-file "${TEST_REPO}/b.txt"
+  assert_success
+  refute_stderr --partial "suggested branch name"
+
+  git update-ref refs/remotes/origin/feature/test HEAD
+  run --separate-stderr cmd_pr codex gpt-5.4-mini --base main
+  assert_success
+  refute_stderr --partial "suggested branch name"
+  git update-ref -d refs/remotes/origin/feature/test
+
+  run_provider() { printf 'SHOULD_NOT_RUN'; }
+  export -f run_provider
+  git branch -m feat/branch-name-flag
+  run --separate-stderr cmd_pr codex gpt-5.4-mini --base main
+  assert_success
+  assert_output $'feat: add branch name flag\n\nAdds flag.'
+  assert_stderr --partial "no new commits since last generation"
+  refute_stderr --partial "suggested branch name"
+}
+
 @test "cmd_pr: value flags without a value fail" {
   local flag
   for flag in --base --from-sha --branch-file; do

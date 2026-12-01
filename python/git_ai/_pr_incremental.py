@@ -123,6 +123,47 @@ def save_cached_pr(
         suggested_branch_path.unlink(missing_ok=True)
 
 
+def _adopt_renamed_cache(
+    repo_path: Path,
+    git_dir: str,
+    current_branch: str | None,
+    base_branch: str,
+    head_sha: str,
+) -> None:
+    """Move a renamed branch's cache entry under its new name. Best-effort.
+
+    An entry is adopted only when the branch it records is gone, it was saved
+    against the same base, and its saved HEAD is the current HEAD. Two or more
+    such entries are ambiguous and left alone.
+    """
+    root = Path(git_dir) / "pr-cache"
+    if not current_branch or not root.is_dir():
+        return
+    target = branch_cache_dir(git_dir, current_branch, base_branch)
+    if target.exists():
+        return
+    matches: list[Path] = []
+    try:
+        for entry in root.iterdir():
+            name_file = entry / "branch-name"
+            sha_file = entry / "last-head-sha"
+            if not (name_file.is_file() and sha_file.is_file()):
+                continue
+            old = name_file.read_text(encoding="utf-8").strip()
+            if (
+                old
+                and entry.name == branch_cache_dir(git_dir, old, base_branch).name
+                and sha_file.read_text(encoding="utf-8").strip() == head_sha
+                and not git_ref_exists(repo_path, f"refs/heads/{old}")
+            ):
+                matches.append(entry)
+        if len(matches) == 1:
+            matches[0].rename(target)
+            (target / "branch-name").write_text(f"{current_branch}\n", encoding="utf-8")
+    except OSError:
+        return
+
+
 def prune_pr_cache(git_dir: str | Path) -> None:
     """Drop cache entries for branches that no longer exist. Best-effort.
 
@@ -263,6 +304,7 @@ def prepare_repo_pr_context(
     current_branch = get_current_branch(repo_path)
     git_dir = get_git_dir(repo_path)
     head_sha = get_head_sha(repo_path)
+    _adopt_renamed_cache(repo_path, git_dir, current_branch, base_branch, head_sha)
     prune_pr_cache(git_dir)
 
     effective_existing, input_base, history_rewritten = _resolve_cache_state(

@@ -121,6 +121,7 @@ git-ai mr [...]   # alias for pr
 - Use `--fresh` to ignore the saved output and regenerate from scratch
 - Use `--from-sha` to override the saved HEAD and regenerate only from commits after a specific prior generated commit
 - Use `--branch-file <path>` to also write a suggested short branch name (`<type>/<slug>`, at most 35 characters) to that file; stdout is unchanged
+- While the branch is unpushed, the suggested name is also printed on stderr; renaming the branch to it keeps the cached draft
 - In an interactive terminal, copies the generated title + body to the system clipboard
 - Uses your configured default (from `git-ai setup`) or the interactive picker; pass an auth method to override
 - All auth methods default to a stronger model when `model-id` is omitted
