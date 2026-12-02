@@ -10,6 +10,7 @@ from pathlib import Path
 
 from ._branch_name import derive_branch_name
 from ._git import (
+    _git_try,
     check_git_repo,
     get_commit_log,
     get_current_branch,
@@ -242,16 +243,64 @@ def _rewritten_cache_check(
     return content_id, warning, unchanged
 
 
+def _is_stale_branch_cache(repo_path: Path, base_ref: str, cached_sha: str) -> bool:
+    if git_is_ancestor(repo_path, cached_sha, base_ref):
+        return True
+    if git_is_ancestor(repo_path, cached_sha, "HEAD"):
+        return False
+    cached_base = git_merge_base(repo_path, base_ref, cached_sha)
+    if cached_base is None:
+        return True
+    old_files_out = _git_try(
+        repo_path, "diff", "--name-only", f"{cached_base}..{cached_sha}"
+    )
+    if old_files_out is None:
+        return False
+    old_files = {line for line in old_files_out.splitlines() if line}
+    if old_files:
+        merged_tree = _git_try(
+            repo_path,
+            "merge-tree",
+            "--write-tree",
+            f"--merge-base={cached_base}",
+            base_ref,
+            cached_sha,
+        )
+        base_tree = _git_try(repo_path, "rev-parse", f"{base_ref}^{{tree}}")
+        if (
+            merged_tree
+            and base_tree
+            and merged_tree.splitlines()[0].strip() == base_tree.strip()
+        ):
+            return True
+    new_files_out = _git_try(repo_path, "diff", "--name-only", f"{base_ref}...HEAD")
+    old_subjects_out = _git_try(
+        repo_path, "log", "--format=%s", f"{cached_base}..{cached_sha}"
+    )
+    new_subjects_out = _git_try(repo_path, "log", "--format=%s", f"{base_ref}..HEAD")
+    if new_files_out is None or old_subjects_out is None or new_subjects_out is None:
+        return False
+    new_files = {line for line in new_files_out.splitlines() if line}
+    old_subjects = {line for line in old_subjects_out.splitlines() if line}
+    new_subjects = {line for line in new_subjects_out.splitlines() if line}
+    return bool(
+        (old_files or old_subjects)
+        and not (old_files & new_files)
+        and not (old_subjects & new_subjects)
+    )
+
+
 def _resolve_cache_state(
     repo_path: Path,
     git_dir: str,
     *,
     base_branch: str,
+    base_ref: str | None,
     current_branch: str | None,
     existing_pr: str | None,
     previous_head_sha: str | None,
     fresh: bool,
-) -> tuple[str | None, str, bool]:
+) -> tuple[str | None, str, bool, bool]:
     """Return the PR text to refine, the diff base, and whether HEAD was rewritten.
 
     A cached SHA that is no longer an ancestor of HEAD means a rebase, amend or
@@ -277,14 +326,27 @@ def _resolve_cache_state(
                 f"previous_head_sha to describe the whole branch, or with fresh=True "
                 f"to also drop the cached wording."
             )
-        return effective_existing, previous_head_sha, False
+        return effective_existing, previous_head_sha, False, False
+    if (
+        not fresh
+        and current_branch
+        and cached_sha
+        and base_ref
+        and git_ref_exists(repo_path, cached_sha)
+        and _is_stale_branch_cache(repo_path, base_ref, cached_sha)
+    ):
+        shutil.rmtree(
+            branch_cache_dir(git_dir, current_branch, base_branch),
+            ignore_errors=True,
+        )
+        return existing_pr, base_branch, False, True
     if cached_sha:
         if git_ref_exists(repo_path, cached_sha) and git_is_ancestor(
             repo_path, cached_sha, "HEAD"
         ):
-            return effective_existing, cached_sha, False
-        return effective_existing, base_branch, True
-    return effective_existing, base_branch, False
+            return effective_existing, cached_sha, False, False
+        return effective_existing, base_branch, True, False
+    return effective_existing, base_branch, False, False
 
 
 def prepare_repo_pr_context(
@@ -307,17 +369,19 @@ def prepare_repo_pr_context(
     _adopt_renamed_cache(repo_path, git_dir, current_branch, base_branch, head_sha)
     prune_pr_cache(git_dir)
 
-    effective_existing, input_base, history_rewritten = _resolve_cache_state(
-        repo_path,
-        git_dir,
-        base_branch=base_branch,
-        current_branch=current_branch,
-        existing_pr=existing_pr,
-        previous_head_sha=previous_head_sha,
-        fresh=fresh,
-    )
-
     base_ref = _best_base_ref(repo_path, base_branch)
+    effective_existing, input_base, history_rewritten, stale_cache_dropped = (
+        _resolve_cache_state(
+            repo_path,
+            git_dir,
+            base_branch=base_branch,
+            base_ref=base_ref,
+            current_branch=current_branch,
+            existing_pr=existing_pr,
+            previous_head_sha=previous_head_sha,
+            fresh=fresh,
+        )
+    )
     diff_scope: DiffScope = "branch" if input_base == base_branch else "since_existing"
     if input_base == base_branch:
         if base_ref is None:
@@ -336,7 +400,14 @@ def prepare_repo_pr_context(
         diff_ref = input_base
 
     content_id: str | None = None
-    warnings: list[str] = []
+    warnings: list[str] = (
+        [
+            f"cached PR draft for '{current_branch}' belongs to an earlier branch; "
+            "generating fresh."
+        ]
+        if stale_cache_dropped and current_branch
+        else []
+    )
     context = RepoPrContext(
         base_branch=base_branch,
         current_branch=current_branch,

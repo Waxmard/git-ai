@@ -373,7 +373,12 @@ def _rebase_repo(tmp_path: Path) -> Path:
 def _seed_cache(repo: Path, text: str = "feat: cached title\n\ncached body") -> None:
     ctx = prepare_repo_pr_context(repo, base_branch="main")
     save_cached_pr(
-        get_git_dir(repo), "feature/test", "main", text, ctx.head_sha, ctx.content_id
+        get_git_dir(repo),
+        ctx.current_branch or "feature/test",
+        "main",
+        text,
+        ctx.head_sha,
+        ctx.content_id,
     )
 
 
@@ -726,3 +731,97 @@ def test_pre_upgrade_cache_without_suggested_branch_derives_from_title(
     ctx = prepare_repo_pr_context(repo, base_branch="main")
     assert ctx.no_changes is True
     assert ctx.suggested_branch == "feat/show-ev-spread-picks-with"
+
+
+def test_prepare_drops_cache_when_reused_branch_was_merged_into_base(
+    tmp_path: Path,
+) -> None:
+    repo = _make_repo(tmp_path)
+    _git(repo, "checkout", "-b", "sync")
+    _commit(repo, "f.txt", "old\n", "feat: old sync")
+    _seed_cache(repo, "feat: old sync\n\nold body")
+    git_dir = get_git_dir(repo)
+    cache_dir = branch_cache_dir(git_dir, "sync", "main")
+    assert cache_dir.exists()
+
+    _git(repo, "checkout", "main")
+    _git(repo, "merge", "--no-ff", "sync", "-m", "merge sync")
+    _git(repo, "branch", "-d", "sync")
+    _git(repo, "checkout", "-b", "sync")
+    _commit(repo, "f.txt", "new\n", "feat: new sync")
+
+    ctx = prepare_repo_pr_context(repo, base_branch="main")
+
+    assert ctx.existing_pr is None
+    assert ctx.input_base == "main"
+    assert ctx.no_changes is False
+    assert ctx.suggested_branch is None
+    assert any("earlier branch" in w for w in ctx.warnings)
+    assert not cache_dir.exists()
+
+
+def test_prepare_drops_cache_when_reused_branch_was_squash_merged_same_file(
+    tmp_path: Path,
+) -> None:
+    repo = _make_repo(tmp_path)
+    _git(repo, "checkout", "-b", "sync")
+    _commit(repo, "f.txt", "old\n", "feat: old sync")
+    _seed_cache(repo, "feat: old sync\n\nold body")
+
+    _git(repo, "checkout", "main")
+    _git(repo, "merge", "--squash", "sync")
+    _git(repo, "commit", "-m", "feat: old sync (squash)")
+    _git(repo, "branch", "-D", "sync")
+    _git(repo, "checkout", "-b", "sync")
+    _commit(repo, "f.txt", "new\n", "feat: new sync")
+
+    ctx = prepare_repo_pr_context(repo, base_branch="main")
+
+    assert ctx.existing_pr is None
+    assert ctx.input_base == "main"
+    assert ctx.no_changes is False
+    assert any("earlier branch" in w for w in ctx.warnings)
+
+
+def test_prepare_drops_cache_when_reused_branch_is_disjoint_after_follow_up_and_squash(
+    tmp_path: Path,
+) -> None:
+    repo = _make_repo(tmp_path)
+    _git(repo, "checkout", "-b", "sync")
+    _commit(repo, "f.txt", "v1\n", "feat: sync v1")
+    _seed_cache(repo, "feat: sync v1\n\nold body")
+    _commit(repo, "f.txt", "v2\n", "fix: sync follow-up")
+
+    _git(repo, "checkout", "main")
+    _git(repo, "merge", "--squash", "sync")
+    _git(repo, "commit", "-m", "feat: sync squashed")
+    _git(repo, "branch", "-D", "sync")
+    _git(repo, "checkout", "-b", "sync")
+    _commit(repo, "doc-budgets.md", "budget\n", "docs: add doc budgets")
+
+    ctx = prepare_repo_pr_context(repo, base_branch="main")
+
+    assert ctx.existing_pr is None
+    assert ctx.input_base == "main"
+    assert "docs: add doc budgets" in ctx.commit_log
+    assert "feat: sync v1" not in ctx.commit_log
+    assert any("earlier branch" in w for w in ctx.warnings)
+
+
+def test_prepare_drops_cache_when_unmerged_branch_reused_unrelated(
+    tmp_path: Path,
+) -> None:
+    repo = _make_repo(tmp_path)
+    _git(repo, "checkout", "-b", "sync")
+    _commit(repo, "a.txt", "a\n", "feat: old a")
+    _seed_cache(repo, "feat: old a\n\nold body")
+
+    _git(repo, "checkout", "main")
+    _git(repo, "branch", "-D", "sync")
+    _git(repo, "checkout", "-b", "sync")
+    _commit(repo, "b.txt", "b\n", "feat: new b")
+
+    ctx = prepare_repo_pr_context(repo, base_branch="main")
+
+    assert ctx.existing_pr is None
+    assert ctx.input_base == "main"
