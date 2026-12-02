@@ -7,11 +7,13 @@ import shlex
 
 import pytest
 from git_ai import (
-    BRANCH_NAME_LIMIT,
     MrResponse,
-    derive_branch_name,
     parse_mr_response,
     parse_mr_response_with_branch,
+)
+from git_ai._branch_name import (
+    BRANCH_NAME_LIMIT,
+    derive_branch_name,
     sanitize_branch_name,
 )
 from git_ai._pr_repo_cli import main as pr_repo_cli_main
@@ -51,11 +53,6 @@ def test_sanitize_branch_name_edge_cases(raw: str, expected: str) -> None:
     result = sanitize_branch_name(raw)
     assert result == expected
     assert len(result) <= BRANCH_NAME_LIMIT
-
-
-def test_sanitize_branch_name_rejects_non_positive_limit() -> None:
-    with pytest.raises(ValueError, match="limit"):
-        sanitize_branch_name("feat/ok", limit=0)
 
 
 def test_parse_mr_response_with_branch_canonical_order() -> None:

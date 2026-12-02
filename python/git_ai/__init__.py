@@ -1,10 +1,5 @@
 """Provider-agnostic prompt/styling toolkit for LLM-powered git workflows."""
 
-from ._branch_name import (
-    BRANCH_NAME_LIMIT,
-    derive_branch_name,
-    sanitize_branch_name,
-)
 from ._generate import (
     BODY_WRAP_WIDTH,
     SUBJECT_LIMIT,
@@ -59,7 +54,6 @@ from ._pr_render import render_pr_diff, summarize_pr_changes
 
 __all__ = [
     "BODY_WRAP_WIDTH",
-    "BRANCH_NAME_LIMIT",
     "SUBJECT_LIMIT",
     "DiffScope",
     "MrResponse",
@@ -70,7 +64,6 @@ __all__ = [
     "build_mr_prompt",
     "build_repo_commit_prompt",
     "check_git_repo",
-    "derive_branch_name",
     "derive_diff_stat",
     "enforce_subject_limit",
     "format_branch_context",
@@ -101,7 +94,6 @@ __all__ = [
     "prune_pr_cache",
     "render_pr_diff",
     "resolve_commit_base",
-    "sanitize_branch_name",
     "save_cached_pr",
     "strip_fences",
     "summarize_pr_changes",

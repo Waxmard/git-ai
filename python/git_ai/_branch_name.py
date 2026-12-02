@@ -10,10 +10,8 @@ _BRANCH_PREFIX_RE = re.compile(r"[a-z][a-z0-9-]*")
 _CONVENTIONAL_TITLE_RE = re.compile(r"^([a-zA-Z]+)(?:\([^)]*\))?!?:\s*(.+)$")
 
 
-def sanitize_branch_name(raw: str, *, limit: int = BRANCH_NAME_LIMIT) -> str:
+def sanitize_branch_name(raw: str) -> str:
     """Normalize a candidate branch name and enforce a word-boundary length cap."""
-    if limit < 1:
-        raise ValueError("limit must be >= 1")
     line = next((part.strip() for part in raw.splitlines() if part.strip()), "")
     line = line.strip("`\"' \t").lower()
     if not line:
@@ -39,7 +37,7 @@ def sanitize_branch_name(raw: str, *, limit: int = BRANCH_NAME_LIMIT) -> str:
     if not slug:
         return ""
 
-    slug_limit = limit - len(prefix) - 1 if prefix else limit
+    slug_limit = BRANCH_NAME_LIMIT - len(prefix) - 1 if prefix else BRANCH_NAME_LIMIT
     if slug_limit <= 0:
         return ""
 
@@ -51,7 +49,7 @@ def sanitize_branch_name(raw: str, *, limit: int = BRANCH_NAME_LIMIT) -> str:
     return f"{prefix}/{slug}" if prefix else slug
 
 
-def derive_branch_name(title: str, *, limit: int = BRANCH_NAME_LIMIT) -> str:
+def derive_branch_name(title: str) -> str:
     """Derive a sanitized branch name from a PR title."""
     line = next((part.strip() for part in title.splitlines() if part.strip()), "")
     line = line.strip("` \t")
@@ -59,5 +57,5 @@ def derive_branch_name(title: str, *, limit: int = BRANCH_NAME_LIMIT) -> str:
         return ""
     match = _CONVENTIONAL_TITLE_RE.match(line)
     if match:
-        return sanitize_branch_name(f"{match.group(1)}/{match.group(2)}", limit=limit)
-    return sanitize_branch_name(line, limit=limit)
+        return sanitize_branch_name(f"{match.group(1)}/{match.group(2)}")
+    return sanitize_branch_name(line)

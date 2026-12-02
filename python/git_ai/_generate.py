@@ -13,11 +13,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import NamedTuple
 
-from ._branch_name import (
-    BRANCH_NAME_LIMIT,
-    derive_branch_name,
-    sanitize_branch_name,
-)
+from ._branch_name import derive_branch_name, sanitize_branch_name
 from ._git import (
     DEFAULT_RELEASE_CONTEXT,
     _omit_large_file_diffs,
@@ -730,15 +726,13 @@ class MrResponse(NamedTuple):
     branch_name: str
 
 
-def parse_mr_response_with_branch(
-    raw: str, *, branch_limit: int = BRANCH_NAME_LIMIT
-) -> MrResponse:
+def parse_mr_response_with_branch(raw: str) -> MrResponse:
     """Parse an MR/PR response and return cleaned text plus a sanitized branch name."""
     pr_text, raw_branch = _extract_pr_sections(_parse_response(raw))
     text = neutralize_references(_drop_trailing_noise_safe(pr_text))
-    branch = sanitize_branch_name(raw_branch, limit=branch_limit) if raw_branch else ""
+    branch = sanitize_branch_name(raw_branch) if raw_branch else ""
     if not branch:
-        branch = derive_branch_name(text, limit=branch_limit)
+        branch = derive_branch_name(text)
     return MrResponse(text=text, branch_name=branch)
 
 
