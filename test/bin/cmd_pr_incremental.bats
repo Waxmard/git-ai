@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+bats_require_minimum_version 1.5.0
 load '../helpers/common'
 
 setup() {
@@ -122,4 +123,96 @@ teardown() {
 
   assert_success
   assert_output --partial "add second"
+}
+
+@test "cmd_pr: --branch-file writes sanitized branch on fresh and cached runs" {
+  run_provider() {
+    printf '===TITLE===\nfeat: add branch name flag\n===BRANCH===\nfeat/branch-name-flag\n===BODY===\nAdds flag.\n===END===\n'
+  }
+  export -f run_provider
+
+  local bf1="${TEST_REPO}/branch-1.txt"
+  local bf2="${TEST_REPO}/branch-2.txt"
+
+  run --separate-stderr cmd_pr codex gpt-5.4-mini --base main --branch-file "$bf1"
+  assert_success
+  assert_output $'feat: add branch name flag\n\nAdds flag.'
+  refute_output --partial "===BRANCH==="
+  run cat "$bf1"
+  assert_output "feat/branch-name-flag"
+
+  run_provider() { printf 'SHOULD_NOT_RUN'; }
+  export -f run_provider
+
+  run --separate-stderr cmd_pr codex gpt-5.4-mini --base main --branch-file "$bf2"
+  assert_success
+  assert_output $'feat: add branch name flag\n\nAdds flag.'
+  run cat "$bf2"
+  assert_output "feat/branch-name-flag"
+}
+
+@test "cmd_pr: hints the suggested branch only while unpushed, and keeps the draft across the rename" {
+  run_provider() {
+    printf '===TITLE===\nfeat: add branch name flag\n===BRANCH===\nfeat/branch-name-flag\n===BODY===\nAdds flag.\n===END===\n'
+  }
+  export -f run_provider
+  local hint="git-ai: suggested branch name: feat/branch-name-flag (rename with: git branch -m feat/branch-name-flag)"
+
+  run --separate-stderr cmd_pr codex gpt-5.4-mini --base main
+  assert_success
+  assert_output $'feat: add branch name flag\n\nAdds flag.'
+  assert_stderr --partial "$hint"
+
+  run --separate-stderr cmd_pr codex gpt-5.4-mini --base main --branch-file "${TEST_REPO}/b.txt"
+  assert_success
+  refute_stderr --partial "suggested branch name"
+
+  git update-ref refs/remotes/origin/feature/test HEAD
+  run --separate-stderr cmd_pr codex gpt-5.4-mini --base main
+  assert_success
+  refute_stderr --partial "suggested branch name"
+  git update-ref -d refs/remotes/origin/feature/test
+
+  run_provider() { printf 'SHOULD_NOT_RUN'; }
+  export -f run_provider
+  git branch -m feat/branch-name-flag
+  run --separate-stderr cmd_pr codex gpt-5.4-mini --base main
+  assert_success
+  assert_output $'feat: add branch name flag\n\nAdds flag.'
+  assert_stderr --partial "no new commits since last generation"
+  refute_stderr --partial "suggested branch name"
+}
+
+@test "cmd_pr: no new rename hint after adopting the suggested branch" {
+  run_provider() {
+    printf '===TITLE===\nfeat: add branch name flag\n===BRANCH===\nfeat/branch-name-flag\n===BODY===\nAdds flag.\n===END===\n'
+  }
+  export -f run_provider
+  run --separate-stderr cmd_pr codex gpt-5.4-mini --base main
+  assert_success
+
+  git branch -m feat/branch-name-flag
+  run --separate-stderr cmd_pr codex gpt-5.4-mini --base main
+  assert_success
+  assert_stderr --partial "no new commits since last generation"
+  echo "three" > three.txt
+  git add three.txt
+  git commit -q -m "feat: add third"
+  run_provider() {
+    printf '===TITLE===\nfeat: add branch name flag\n===BRANCH===\nfeat/something-else\n===BODY===\nAdds flag.\n===END===\n'
+  }
+  export -f run_provider
+  run --separate-stderr cmd_pr codex gpt-5.4-mini --base main
+  assert_success
+  assert_stderr --partial "updating existing PR draft"
+  refute_stderr --partial "suggested branch name"
+}
+
+@test "cmd_pr: value flags without a value fail" {
+  local flag
+  for flag in --base --from-sha --branch-file; do
+    run cmd_pr codex gpt-5.4-mini "$flag"
+    assert_failure
+    assert_output --partial "${flag} requires"
+  done
 }

@@ -18,6 +18,7 @@ from git_ai import (
     load_cached_content_id,
     load_cached_pr,
     load_cached_pr_sha,
+    load_cached_suggested_branch,
     parse_mr_response,
     prepare_repo_pr_context,
     prune_pr_cache,
@@ -372,7 +373,12 @@ def _rebase_repo(tmp_path: Path) -> Path:
 def _seed_cache(repo: Path, text: str = "feat: cached title\n\ncached body") -> None:
     ctx = prepare_repo_pr_context(repo, base_branch="main")
     save_cached_pr(
-        get_git_dir(repo), "feature/test", "main", text, ctx.head_sha, ctx.content_id
+        get_git_dir(repo),
+        ctx.current_branch or "feature/test",
+        "main",
+        text,
+        ctx.head_sha,
+        ctx.content_id,
     )
 
 
@@ -403,6 +409,16 @@ def test_save_cached_pr_clears_a_stale_content_id(tmp_path: Path) -> None:
     save_cached_pr(git_dir, "feature/test", "main", "second", "sha2", None)
 
     assert load_cached_content_id(git_dir, "feature/test", "main") is None
+
+
+def test_save_cached_pr_clears_a_stale_suggested_branch(tmp_path: Path) -> None:
+    repo = _rebase_repo(tmp_path)
+    git_dir = get_git_dir(repo)
+    save_cached_pr(git_dir, "feature/test", "main", "first", "sha1", None, "feat/first")
+
+    save_cached_pr(git_dir, "feature/test", "main", "second", "sha2", None)
+
+    assert load_cached_suggested_branch(git_dir, "feature/test", "main") is None
 
 
 def test_prepare_advances_cached_sha_after_unchanged_rebase(tmp_path: Path) -> None:
@@ -596,3 +612,216 @@ def test_prepare_declares_incremental_scope_from_an_explicit_previous_sha(
     )
 
     assert ctx.diff_scope == "since_existing"
+
+
+def test_suggested_branch_persists_across_exact_and_rebase_cache_hits(
+    tmp_path: Path,
+) -> None:
+    repo = _rebase_repo(tmp_path)
+    git_dir = get_git_dir(repo)
+    head_sha = get_head_sha(repo)
+    ctx_initial = prepare_repo_pr_context(repo, base_branch="main")
+    save_cached_pr(
+        git_dir,
+        "feature/test",
+        "main",
+        "feat: long title that would otherwise be derived\n\nbody",
+        head_sha,
+        ctx_initial.content_id,
+        "feat/short-name",
+    )
+    assert (
+        load_cached_suggested_branch(git_dir, "feature/test", "main")
+        == "feat/short-name"
+    )
+
+    ctx_exact = prepare_repo_pr_context(repo, base_branch="main")
+    assert ctx_exact.no_changes is True
+    assert ctx_exact.suggested_branch == "feat/short-name"
+
+    _move_main_and_rebase(repo)
+    ctx_rebased = prepare_repo_pr_context(repo, base_branch="main")
+    assert ctx_rebased.no_changes is True
+    assert ctx_rebased.suggested_branch == "feat/short-name"
+    assert (
+        load_cached_suggested_branch(git_dir, "feature/test", "main")
+        == "feat/short-name"
+    )
+
+
+def test_prepare_carries_cache_across_branch_rename(tmp_path: Path) -> None:
+    repo = _rebase_repo(tmp_path)
+    git_dir = get_git_dir(repo)
+    save_cached_pr(
+        git_dir,
+        "feature/test",
+        "main",
+        "feat: title\n\nbody",
+        get_head_sha(repo),
+        None,
+        "feat/short-name",
+    )
+    _git(repo, "branch", "-m", "feat/short-name")
+
+    ctx = prepare_repo_pr_context(repo, base_branch="main")
+
+    assert ctx.no_changes is True
+    assert ctx.existing_pr == "feat: title\n\nbody"
+    assert ctx.suggested_branch == "feat/short-name"
+    assert load_cached_pr(git_dir, "feature/test", "main") is None
+
+
+def test_prepare_does_not_adopt_cache_of_a_branch_that_still_exists(
+    tmp_path: Path,
+) -> None:
+    repo = _rebase_repo(tmp_path)
+    git_dir = get_git_dir(repo)
+    save_cached_pr(
+        git_dir, "feature/test", "main", "feat: title\n\nbody", get_head_sha(repo)
+    )
+    _git(repo, "checkout", "-q", "-b", "other")
+
+    ctx = prepare_repo_pr_context(repo, base_branch="main")
+
+    assert ctx.no_changes is False
+    assert ctx.existing_pr is None
+    assert load_cached_pr(git_dir, "feature/test", "main") == "feat: title\n\nbody"
+
+
+def test_prepare_leaves_ambiguous_renamed_caches_alone(tmp_path: Path) -> None:
+    repo = _rebase_repo(tmp_path)
+    git_dir = get_git_dir(repo)
+    head = get_head_sha(repo)
+    save_cached_pr(git_dir, "gone-a", "main", "feat: a\n\nbody", head)
+    save_cached_pr(git_dir, "gone-b", "main", "feat: b\n\nbody", head)
+
+    ctx = prepare_repo_pr_context(repo, base_branch="main")
+
+    assert ctx.existing_pr is None
+
+
+def test_prepare_does_not_adopt_cache_saved_against_another_base(
+    tmp_path: Path,
+) -> None:
+    repo = _rebase_repo(tmp_path)
+    git_dir = get_git_dir(repo)
+    save_cached_pr(git_dir, "gone", "develop", "feat: a\n\nbody", get_head_sha(repo))
+
+    ctx = prepare_repo_pr_context(repo, base_branch="main")
+
+    assert ctx.existing_pr is None
+
+
+def test_pre_upgrade_cache_without_suggested_branch_derives_from_title(
+    tmp_path: Path,
+) -> None:
+    repo = _make_repo(tmp_path)
+    _commit(repo, "one.txt", "one\n", "feat: add first")
+    git_dir = get_git_dir(repo)
+    head_sha = get_head_sha(repo)
+    save_cached_pr(
+        git_dir,
+        "feature/test",
+        "main",
+        "feat: show EV spread picks with changes versus your spread\n\nbody",
+        head_sha,
+    )
+    assert load_cached_suggested_branch(git_dir, "feature/test", "main") is None
+
+    ctx = prepare_repo_pr_context(repo, base_branch="main")
+    assert ctx.no_changes is True
+    assert ctx.suggested_branch == "feat/show-ev-spread-picks-with"
+
+
+def test_prepare_drops_cache_when_reused_branch_was_merged_into_base(
+    tmp_path: Path,
+) -> None:
+    repo = _make_repo(tmp_path)
+    _git(repo, "checkout", "-b", "sync")
+    _commit(repo, "f.txt", "old\n", "feat: old sync")
+    _seed_cache(repo, "feat: old sync\n\nold body")
+    git_dir = get_git_dir(repo)
+    cache_dir = branch_cache_dir(git_dir, "sync", "main")
+    assert cache_dir.exists()
+
+    _git(repo, "checkout", "main")
+    _git(repo, "merge", "--no-ff", "sync", "-m", "merge sync")
+    _git(repo, "branch", "-d", "sync")
+    _git(repo, "checkout", "-b", "sync")
+    _commit(repo, "f.txt", "new\n", "feat: new sync")
+
+    ctx = prepare_repo_pr_context(repo, base_branch="main")
+
+    assert ctx.existing_pr is None
+    assert ctx.input_base == "main"
+    assert ctx.no_changes is False
+    assert ctx.suggested_branch is None
+    assert any("earlier branch" in w for w in ctx.warnings)
+    assert not cache_dir.exists()
+
+
+def test_prepare_drops_cache_when_reused_branch_was_squash_merged_same_file(
+    tmp_path: Path,
+) -> None:
+    repo = _make_repo(tmp_path)
+    _git(repo, "checkout", "-b", "sync")
+    _commit(repo, "f.txt", "old\n", "feat: old sync")
+    _seed_cache(repo, "feat: old sync\n\nold body")
+
+    _git(repo, "checkout", "main")
+    _git(repo, "merge", "--squash", "sync")
+    _git(repo, "commit", "-m", "feat: old sync (squash)")
+    _git(repo, "branch", "-D", "sync")
+    _git(repo, "checkout", "-b", "sync")
+    _commit(repo, "f.txt", "new\n", "feat: new sync")
+
+    ctx = prepare_repo_pr_context(repo, base_branch="main")
+
+    assert ctx.existing_pr is None
+    assert ctx.input_base == "main"
+    assert ctx.no_changes is False
+    assert any("earlier branch" in w for w in ctx.warnings)
+
+
+def test_prepare_drops_cache_when_reused_branch_is_disjoint_after_follow_up_and_squash(
+    tmp_path: Path,
+) -> None:
+    repo = _make_repo(tmp_path)
+    _git(repo, "checkout", "-b", "sync")
+    _commit(repo, "f.txt", "v1\n", "feat: sync v1")
+    _seed_cache(repo, "feat: sync v1\n\nold body")
+    _commit(repo, "f.txt", "v2\n", "fix: sync follow-up")
+
+    _git(repo, "checkout", "main")
+    _git(repo, "merge", "--squash", "sync")
+    _git(repo, "commit", "-m", "feat: sync squashed")
+    _git(repo, "branch", "-D", "sync")
+    _git(repo, "checkout", "-b", "sync")
+    _commit(repo, "doc-budgets.md", "budget\n", "docs: add doc budgets")
+
+    ctx = prepare_repo_pr_context(repo, base_branch="main")
+
+    assert ctx.existing_pr is None
+    assert ctx.input_base == "main"
+    assert "docs: add doc budgets" in ctx.commit_log
+    assert "feat: sync v1" not in ctx.commit_log
+    assert any("earlier branch" in w for w in ctx.warnings)
+
+
+def test_prepare_drops_cache_when_unmerged_branch_reused_unrelated(
+    tmp_path: Path,
+) -> None:
+    repo = _make_repo(tmp_path)
+    _git(repo, "checkout", "-b", "sync")
+    _commit(repo, "a.txt", "a\n", "feat: old a")
+    _seed_cache(repo, "feat: old a\n\nold body")
+
+    _git(repo, "checkout", "main")
+    _git(repo, "branch", "-D", "sync")
+    _git(repo, "checkout", "-b", "sync")
+    _commit(repo, "b.txt", "b\n", "feat: new b")
+
+    ctx = prepare_repo_pr_context(repo, base_branch="main")
+
+    assert ctx.existing_pr is None
+    assert ctx.input_base == "main"

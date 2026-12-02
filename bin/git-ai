@@ -20,6 +20,7 @@ save_cached_pr() {
   local output="$4"
   local head_sha="${5:-}"
   local content_id="${6:-}"
+  local suggested_branch="${7:-}"
   local output_file
   output_file=$(mktemp) || return 1
   printf '%s\n' "$output" >"$output_file"
@@ -35,6 +36,9 @@ save_cached_pr() {
   fi
   if [[ -n "$content_id" ]]; then
     save_cmd+=(--content-id "$content_id")
+  fi
+  if [[ -n "$suggested_branch" ]]; then
+    save_cmd+=(--suggested-branch "$suggested_branch")
   fi
   "${save_cmd[@]}" || {
       rm -f "$output_file"
@@ -55,6 +59,16 @@ render_pr_output() {
     "$old_tmp" "$new_tmp" \
     || printf '%s\n' "$output"
   rm -f "$old_tmp" "$new_tmp"
+}
+
+# _hint_suggested_branch CURRENT SUGGESTED: offer SUGGESTED on stderr while CURRENT is unpushed.
+_hint_suggested_branch() {
+  local current="$1" suggested="$2"
+  [[ -n "$current" && -n "$suggested" && "$suggested" != "$current" ]] || return 0
+  git rev-parse --verify --quiet "${current}@{upstream}" >/dev/null 2>&1 && return 0
+  git show-ref --verify --quiet "refs/remotes/origin/${current}" && return 0
+  git show-ref --verify --quiet "refs/heads/${suggested}" && return 0
+  echo "git-ai: suggested branch name: ${suggested} (rename with: git branch -m ${suggested})" >&2
 }
 
 # File mtime in epoch seconds; portable across GNU (stat -c) and BSD (stat -f).
@@ -217,16 +231,18 @@ cmd_commit() {
 
 cmd_pr() {
   require_python
-  local PROVIDER MODEL BASE FRESH FROM_SHA
+  local PROVIDER MODEL BASE FRESH FROM_SHA BRANCH_FILE
   PROVIDER=""
   MODEL=""
   BASE=""
   FRESH=false
   FROM_SHA=""
+  BRANCH_FILE=""
 
   while [[ $# -gt 0 ]]; do
     case $1 in
       --base)
+        [[ $# -ge 2 ]] || die "--base requires a branch"
         BASE="$2"
         shift 2
         ;;
@@ -235,7 +251,13 @@ cmd_pr() {
         shift
         ;;
       --from-sha)
+        [[ $# -ge 2 ]] || die "--from-sha requires a commit"
         FROM_SHA="$2"
+        shift 2
+        ;;
+      --branch-file)
+        [[ $# -ge 2 ]] || die "--branch-file requires a path"
+        BRANCH_FILE="$2"
         shift 2
         ;;
       *)
@@ -313,10 +335,11 @@ cmd_pr() {
     }
   printf '%s\n' "$PREP_OUTPUT" >"$PREP_FILE"
   # Variables set by the sourced prep file
-  local CURRENT_BRANCH HEAD_SHA EXISTING_PR CONTENT_ID NO_CHANGES WARNINGS PROMPT INPUT
+  local CURRENT_BRANCH HEAD_SHA EXISTING_PR CONTENT_ID NO_CHANGES SUGGESTED_BRANCH WARNINGS PROMPT INPUT
   # shellcheck disable=SC1090
   source "$PREP_FILE"
   rm -f "$PREP_FILE"
+  local CACHED_SUGGESTED="${SUGGESTED_BRANCH:-}"
 
   if [[ -n "${WARNINGS:-}" ]]; then
     while IFS= read -r _warning; do
@@ -327,6 +350,11 @@ cmd_pr() {
   if [[ "$NO_CHANGES" == "true" ]]; then
     echo "git-ai: no new commits since last generation, using cached output (use --fresh to regenerate)" >&2
     _is_interactive && _copy_to_clipboard "$EXISTING_PR"
+    if [[ -n "$BRANCH_FILE" ]]; then
+      printf '%s\n' "${SUGGESTED_BRANCH:-}" >"$BRANCH_FILE"
+    else
+      _hint_suggested_branch "${CURRENT_BRANCH:-}" "${SUGGESTED_BRANCH:-}"
+    fi
     printf '%s\n' "$EXISTING_PR"
     return 0
   fi
@@ -335,12 +363,22 @@ cmd_pr() {
     echo "git-ai: updating existing PR draft for ${CURRENT_BRANCH} (use --fresh to regenerate)" >&2
   fi
 
-  local OUTPUT
-  OUTPUT=$(run_provider pr "$PROVIDER" "$PROMPT" "$INPUT" "$MODEL") || exit $?
-  OUTPUT=$("${GIT_AI_PYTHON:-python3}" "${GIT_AI_PKG_DIR}/_pr_repo_cli.py" format <<<"$OUTPUT") || exit $?
+  local RAW FORMAT_OUTPUT FORMAT_FILE OUTPUT
+  RAW=$(run_provider pr "$PROVIDER" "$PROMPT" "$INPUT" "$MODEL") || exit $?
+  FORMAT_OUTPUT=$("${GIT_AI_PYTHON:-python3}" "${GIT_AI_PKG_DIR}/_pr_repo_cli.py" format --shell <<<"$RAW") || exit $?
+  FORMAT_FILE=$(mktemp) || die "failed to allocate temp file"
+  printf '%s\n' "$FORMAT_OUTPUT" >"$FORMAT_FILE"
+  # shellcheck disable=SC1090
+  source "$FORMAT_FILE"
+  rm -f "$FORMAT_FILE"
+  if [[ -n "$BRANCH_FILE" ]]; then
+    printf '%s\n' "$SUGGESTED_BRANCH" >"$BRANCH_FILE"
+  elif [[ "${CURRENT_BRANCH:-}" != "$CACHED_SUGGESTED" ]]; then
+    _hint_suggested_branch "${CURRENT_BRANCH:-}" "$SUGGESTED_BRANCH"
+  fi
   save_last_message pr "$OUTPUT"
   if [[ -n "$CURRENT_BRANCH" ]]; then
-    save_cached_pr "$GIT_DIR" "$CURRENT_BRANCH" "$BASE" "$OUTPUT" "$HEAD_SHA" "${CONTENT_ID:-}" ||
+    save_cached_pr "$GIT_DIR" "$CURRENT_BRANCH" "$BASE" "$OUTPUT" "$HEAD_SHA" "${CONTENT_ID:-}" "$SUGGESTED_BRANCH" ||
       die "failed to save PR cache for branch ${CURRENT_BRANCH} against ${BASE}"
   fi
   _is_interactive && _copy_to_clipboard "$OUTPUT"
