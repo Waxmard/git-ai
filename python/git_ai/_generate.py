@@ -745,6 +745,9 @@ def parse_mr_response_with_branch(
 def parse_mr_response(raw: str) -> str:
     """Strip fences, unwrap ``===TITLE===`` / ``===BODY===``, drop agent trailers.
 
+    A ``===BRANCH===`` section is dropped; ``parse_mr_response_with_branch``
+    returns it.
+
     Falls back to the fence-stripped text when the markers are absent. Raises
     if the response cleans to empty. Bare ``#N`` / ``!N`` references are
     neutralized (see ``neutralize_references``) so the platform does not

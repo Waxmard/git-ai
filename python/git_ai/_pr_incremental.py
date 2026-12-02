@@ -424,4 +424,5 @@ def prepare_repo_pr_context(
         content_id=content_id,
         churn_subjects=churn_subjects,
         no_changes=False,
+        suggested_branch=_cached_branch(),
     )

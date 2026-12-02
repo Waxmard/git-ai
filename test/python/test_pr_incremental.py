@@ -683,6 +683,30 @@ def test_prepare_does_not_adopt_cache_of_a_branch_that_still_exists(
     assert load_cached_pr(git_dir, "feature/test", "main") == "feat: title\n\nbody"
 
 
+def test_prepare_leaves_ambiguous_renamed_caches_alone(tmp_path: Path) -> None:
+    repo = _rebase_repo(tmp_path)
+    git_dir = get_git_dir(repo)
+    head = get_head_sha(repo)
+    save_cached_pr(git_dir, "gone-a", "main", "feat: a\n\nbody", head)
+    save_cached_pr(git_dir, "gone-b", "main", "feat: b\n\nbody", head)
+
+    ctx = prepare_repo_pr_context(repo, base_branch="main")
+
+    assert ctx.existing_pr is None
+
+
+def test_prepare_does_not_adopt_cache_saved_against_another_base(
+    tmp_path: Path,
+) -> None:
+    repo = _rebase_repo(tmp_path)
+    git_dir = get_git_dir(repo)
+    save_cached_pr(git_dir, "gone", "develop", "feat: a\n\nbody", get_head_sha(repo))
+
+    ctx = prepare_repo_pr_context(repo, base_branch="main")
+
+    assert ctx.existing_pr is None
+
+
 def test_pre_upgrade_cache_without_suggested_branch_derives_from_title(
     tmp_path: Path,
 ) -> None:

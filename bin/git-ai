@@ -339,6 +339,7 @@ cmd_pr() {
   # shellcheck disable=SC1090
   source "$PREP_FILE"
   rm -f "$PREP_FILE"
+  local CACHED_SUGGESTED="${SUGGESTED_BRANCH:-}"
 
   if [[ -n "${WARNINGS:-}" ]]; then
     while IFS= read -r _warning; do
@@ -372,7 +373,7 @@ cmd_pr() {
   rm -f "$FORMAT_FILE"
   if [[ -n "$BRANCH_FILE" ]]; then
     printf '%s\n' "$SUGGESTED_BRANCH" >"$BRANCH_FILE"
-  else
+  elif [[ "${CURRENT_BRANCH:-}" != "$CACHED_SUGGESTED" ]]; then
     _hint_suggested_branch "${CURRENT_BRANCH:-}" "$SUGGESTED_BRANCH"
   fi
   save_last_message pr "$OUTPUT"

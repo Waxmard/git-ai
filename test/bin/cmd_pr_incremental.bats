@@ -183,6 +183,31 @@ teardown() {
   refute_stderr --partial "suggested branch name"
 }
 
+@test "cmd_pr: no new rename hint after adopting the suggested branch" {
+  run_provider() {
+    printf '===TITLE===\nfeat: add branch name flag\n===BRANCH===\nfeat/branch-name-flag\n===BODY===\nAdds flag.\n===END===\n'
+  }
+  export -f run_provider
+  run --separate-stderr cmd_pr codex gpt-5.4-mini --base main
+  assert_success
+
+  git branch -m feat/branch-name-flag
+  run --separate-stderr cmd_pr codex gpt-5.4-mini --base main
+  assert_success
+  assert_stderr --partial "no new commits since last generation"
+  echo "three" > three.txt
+  git add three.txt
+  git commit -q -m "feat: add third"
+  run_provider() {
+    printf '===TITLE===\nfeat: add branch name flag\n===BRANCH===\nfeat/something-else\n===BODY===\nAdds flag.\n===END===\n'
+  }
+  export -f run_provider
+  run --separate-stderr cmd_pr codex gpt-5.4-mini --base main
+  assert_success
+  assert_stderr --partial "updating existing PR draft"
+  refute_stderr --partial "suggested branch name"
+}
+
 @test "cmd_pr: value flags without a value fail" {
   local flag
   for flag in --base --from-sha --branch-file; do
