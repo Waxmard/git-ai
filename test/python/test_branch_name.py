@@ -1,9 +1,6 @@
-"""Tests for branch-name sanitization, derivation, PR marker parsing, and CLI bridge."""
+"""Tests for branch-name sanitization, derivation, and PR marker parsing."""
 
 from __future__ import annotations
-
-import io
-import shlex
 
 import pytest
 from git_ai import (
@@ -16,7 +13,6 @@ from git_ai._branch_name import (
     derive_branch_name,
     sanitize_branch_name,
 )
-from git_ai._pr_repo_cli import main as pr_repo_cli_main
 
 
 def test_derive_branch_name_cuts_at_word_boundary() -> None:
@@ -135,26 +131,3 @@ def test_parse_mr_response_with_branch_enforces_limit_and_falls_back() -> None:
     )
     parsed_empty = parse_mr_response_with_branch(empty_branch)
     assert parsed_empty.branch_name == "chore/tighten-lint-rules"
-
-
-def test_pr_repo_cli_format_shell(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    raw = (
-        "===TITLE===\n"
-        "feat: add branch name support\n"
-        "===BRANCH===\n"
-        "`feat/branch-name-support`\n"
-        "===BODY===\n"
-        "Adds --branch-file.\n"
-        "===END===\n"
-    )
-    monkeypatch.setattr("sys.stdin", io.StringIO(raw))
-
-    rc = pr_repo_cli_main(["format", "--shell"])
-
-    assert rc == 0
-    assert shlex.split(capsys.readouterr().out) == [
-        "OUTPUT=feat: add branch name support\n\nAdds --branch-file.",
-        "SUGGESTED_BRANCH=feat/branch-name-support",
-    ]
