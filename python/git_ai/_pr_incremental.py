@@ -244,6 +244,15 @@ def _rewritten_cache_check(
 
 
 def _is_stale_branch_cache(repo_path: Path, base_ref: str, cached_sha: str) -> bool:
+    """Return True when ``cached_sha`` belongs to an earlier branch of the same name.
+
+    Stale means the cached commit is already in the base, shares no history
+    with it, merges into it without changing its tree (squash or rebase merge),
+    or shares no changed file and no commit subject with the current branch.
+    A cached commit outside the base that HEAD still contains, or any other
+    git failure, counts as not stale: a wrong keep refines an old draft, a
+    wrong drop costs one LLM call. A failed merge-base counts as stale.
+    """
     if git_is_ancestor(repo_path, cached_sha, base_ref):
         return True
     if git_is_ancestor(repo_path, cached_sha, "HEAD"):
@@ -301,11 +310,14 @@ def _resolve_cache_state(
     previous_head_sha: str | None,
     fresh: bool,
 ) -> tuple[str | None, str, bool, bool]:
-    """Return the PR text to refine, the diff base, and whether HEAD was rewritten.
+    """Return the PR text to refine, the diff base, and two flags.
 
-    A cached SHA that is no longer an ancestor of HEAD means a rebase, amend or
-    reset replaced the branch: the incremental base is gone, so the caller
-    falls back to the base branch.
+    The flags are whether HEAD was rewritten and whether a stale cache was
+    dropped. A cached SHA that is no longer an ancestor of HEAD means a rebase,
+    amend or reset replaced the branch: the incremental base is gone, so the
+    caller falls back to the base branch. A cache left by an earlier branch of
+    the same name (see ``_is_stale_branch_cache``) is deleted from disk and
+    ignored.
     """
     cached_pr: str | None = None
     cached_sha: str | None = None
