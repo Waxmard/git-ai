@@ -13,6 +13,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import NamedTuple
 
+from ._branch_name import derive_branch_name, sanitize_branch_name
 from ._git import (
     DEFAULT_RELEASE_CONTEXT,
     _omit_large_file_diffs,
@@ -304,6 +305,7 @@ def _drop_trailing_noise_safe(text: str) -> str:
 
 
 _PR_TITLE_MARKER = "===TITLE==="
+_PR_BRANCH_MARKER = "===BRANCH==="
 _PR_BODY_MARKER = "===BODY==="
 
 
@@ -354,25 +356,41 @@ def _finish_payload(payload: str, *, wrapped: bool) -> str:
     ).strip()
 
 
-def _extract_pr_sections(text: str) -> str:
-    """Slice ``title\\n\\nbody`` out of ``===TITLE===`` / ``===BODY===`` markers.
+def _extract_pr_sections(text: str) -> tuple[str, str | None]:
+    """Slice ``title\\n\\nbody`` and optional branch name out of PR markers.
 
     Preamble, reasoning, or char-count chatter outside the markers is
-    discarded. Falls back to ``text`` unchanged when the markers are absent or
-    malformed (older or non-compliant models).
+    discarded. Falls back to ``(text, None)`` unchanged when the markers are
+    absent or malformed (older or non-compliant models).
     """
     lines = text.split("\n")
     t_idx = _marker_index(lines, _PR_TITLE_MARKER)
     b_idx = _marker_index(lines, _PR_BODY_MARKER)
     if t_idx < 0 or b_idx < 0 or t_idx >= b_idx:
-        return text
-    title = "\n".join(lines[t_idx + 1 : b_idx]).strip()
+        return text, None
+    br_idx = _marker_index(lines, _PR_BRANCH_MARKER)
+    first_idx = min(i for i in (t_idx, br_idx) if i >= 0)
+    wrapped = _fence_open_at(lines[:first_idx])
+    if t_idx < br_idx < b_idx:
+        title = "\n".join(lines[t_idx + 1 : br_idx]).strip()
+        raw_branch = "\n".join(lines[br_idx + 1 : b_idx]).strip()
+        body = _finish_payload("\n".join(lines[b_idx + 1 :]), wrapped=wrapped)
+    elif br_idx > b_idx:
+        title = "\n".join(lines[t_idx + 1 : b_idx]).strip()
+        body = _finish_payload("\n".join(lines[b_idx + 1 : br_idx]), wrapped=wrapped)
+        raw_branch = _finish_payload("\n".join(lines[br_idx + 1 :]), wrapped=wrapped)
+    elif 0 <= br_idx < t_idx:
+        raw_branch = "\n".join(lines[br_idx + 1 : t_idx]).strip()
+        title = "\n".join(lines[t_idx + 1 : b_idx]).strip()
+        body = _finish_payload("\n".join(lines[b_idx + 1 :]), wrapped=wrapped)
+    else:
+        title = "\n".join(lines[t_idx + 1 : b_idx]).strip()
+        raw_branch = ""
+        body = _finish_payload("\n".join(lines[b_idx + 1 :]), wrapped=wrapped)
     if not title:
-        return text
-    body = _finish_payload(
-        "\n".join(lines[b_idx + 1 :]), wrapped=_fence_open_at(lines[:t_idx])
-    )
-    return f"{title}\n\n{body}" if body else title
+        return text, None
+    pr_text = f"{title}\n\n{body}" if body else title
+    return pr_text, raw_branch or None
 
 
 _COMMIT_MARKER = "===COMMIT==="
@@ -703,14 +721,31 @@ def parse_commit_response(raw: str) -> str:
     return _drop_trailing_noise_safe(_extract_commit_message(_parse_response(raw)))
 
 
+class MrResponse(NamedTuple):
+    text: str
+    branch_name: str
+
+
+def parse_mr_response_with_branch(raw: str) -> MrResponse:
+    """Parse an MR/PR response and return cleaned text plus a sanitized branch name."""
+    pr_text, raw_branch = _extract_pr_sections(_parse_response(raw))
+    text = neutralize_references(_drop_trailing_noise_safe(pr_text))
+    branch = sanitize_branch_name(raw_branch) if raw_branch else ""
+    if not branch:
+        branch = derive_branch_name(text)
+    return MrResponse(text=text, branch_name=branch)
+
+
 def parse_mr_response(raw: str) -> str:
     """Strip fences, unwrap ``===TITLE===`` / ``===BODY===``, drop agent trailers.
+
+    A ``===BRANCH===`` section is dropped; ``parse_mr_response_with_branch``
+    returns it.
 
     Falls back to the fence-stripped text when the markers are absent. Raises
     if the response cleans to empty. Bare ``#N`` / ``!N`` references are
     neutralized (see ``neutralize_references``) so the platform does not
     auto-link them.
     """
-    return neutralize_references(
-        _drop_trailing_noise_safe(_extract_pr_sections(_parse_response(raw)))
-    )
+    pr_text, _ = _extract_pr_sections(_parse_response(raw))
+    return neutralize_references(_drop_trailing_noise_safe(pr_text))
