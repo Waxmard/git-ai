@@ -1,9 +1,3 @@
-"""Prompt builders and response parsers for commit + MR generation.
-
-Provider-agnostic: never calls an LLM. Consumers wire their own model call
-between the ``build_*_prompt`` and ``parse_*_response`` halves.
-"""
-
 from __future__ import annotations
 
 import os
@@ -270,19 +264,6 @@ _CLOSING_MARKER_RE = re.compile(
 
 
 def _drop_trailing_noise(text: str) -> str:
-    """Drop trailing closing markers and agent self-attribution lines.
-
-    Agent CLIs (``claude -p``, ``codex exec``) carry a system prompt of their
-    own instructing them to sign commits with ``Co-Authored-By:`` and PR bodies
-    with a ``Generated with [...]`` line; that outranks anything the git-ai
-    prompt says, so the trailer is stripped after the fact instead. Markers are
-    any ``===WORD===`` line, not just the ones the prompt asks for: models
-    routinely close a section with an invented ``===END===``.
-
-    Both kinds go in one pass because they interleave — an agent that signs its
-    work below its own ``===END===`` strands the marker if the two run as
-    separate passes.
-    """
     lines = text.split("\n")
     while lines:
         stripped = lines[-1].strip()
@@ -299,7 +280,6 @@ def _drop_trailing_noise(text: str) -> str:
 
 
 def _drop_trailing_noise_safe(text: str) -> str:
-    """``_drop_trailing_noise``, keeping ``text`` when noise is all there is."""
     stripped = _drop_trailing_noise(text)
     return stripped if stripped.strip() else text
 
@@ -317,12 +297,6 @@ def _marker_index(lines: list[str], marker: str) -> int:
 
 
 def _fence_open_at(lines: list[str]) -> bool:
-    """True when ``lines`` leave a fence unclosed.
-
-    An odd count is the tell: every fence line matches the open pattern, so a
-    balanced example block inside a model's preamble cancels out while a
-    wrapper the model opened before the markers does not.
-    """
     return sum(1 for line in lines if _FENCE_OPEN_RE.fullmatch(line)) % 2 == 1
 
 
@@ -345,24 +319,12 @@ def _unwrap_trailing_fence(text: str, *, wrapped: bool) -> str:
 
 
 def _finish_payload(payload: str, *, wrapped: bool) -> str:
-    """Trim noise off a marker-delimited slice, plus a wrapper's closing fence.
-
-    ``strip_fences`` only unwraps a fence sitting on the response's first and
-    last line, so a model that reasons before the fence or signs its work after
-    it leaves the closing ``` inside the payload.
-    """
     return _unwrap_trailing_fence(
         _slice_at_closing_marker(payload), wrapped=wrapped
     ).strip()
 
 
 def _extract_pr_sections(text: str) -> tuple[str, str | None]:
-    """Slice ``title\\n\\nbody`` and optional branch name out of PR markers.
-
-    Preamble, reasoning, or char-count chatter outside the markers is
-    discarded. Falls back to ``(text, None)`` unchanged when the markers are
-    absent or malformed (older or non-compliant models).
-    """
     lines = text.split("\n")
     t_idx = _marker_index(lines, _PR_TITLE_MARKER)
     b_idx = _marker_index(lines, _PR_BODY_MARKER)
@@ -444,14 +406,6 @@ def _strip_commit_continuation(text: str, *, wrapped: bool = False) -> str:
 
 
 def _extract_commit_message(text: str) -> str:
-    """Slice the message out of a commit response, discarding any preamble.
-
-    Reasoning models emit their type-choice rationale ahead of the message,
-    which otherwise lands as the subject line. Prefers everything after the
-    ``===COMMIT===`` marker; falls back to the first Conventional Commits
-    subject line onward for models that drop the marker, and to ``text``
-    unchanged when neither is present.
-    """
     lines = text.split("\n")
     idx = _marker_index(lines, _COMMIT_MARKER)
     if idx >= 0:
@@ -492,16 +446,6 @@ class SubjectTrim(NamedTuple):
 
 
 def _clause_break_positions(subject: str, start: int) -> Iterator[int]:
-    """Yield indices in ``subject`` at or after ``start`` that may hold a break.
-
-    Skips anything nested in brackets or a code span: a separator inside a code
-    reference (``parse(foo, bar)``) is punctuation, not a clause boundary, and
-    cutting there leaves a mangled half-identifier. Code spans follow CommonMark
-    — a run of backticks closes only on a run of the same length — so a span
-    opened with two backticks can hold a literal backtick without ending early.
-    An unclosed bracket or span suppresses every later position, which degrades
-    to the untouched ``over_limit`` path rather than a bad trim.
-    """
     depth = 0
     code_run = 0
     i = 0
@@ -566,15 +510,6 @@ _FENCE_ANY_RE = re.compile(r"`{3,}|~{3,}")
 def _fence_state(
     lines: list[str], fence: tuple[str, int] | None
 ) -> tuple[str, int] | None:
-    """Track fence nesting across ``lines``, returning the open delimiter.
-
-    ``None`` means "not inside a fence"; otherwise (character, run length).
-    Follows CommonMark: a fence closes only on a run of the *same* character at
-    least as long as the one that opened it, so a four-backtick block can hold a
-    three-backtick example without either the inner opener or its closer ending
-    the outer block. Only a backtick opener's info string is restricted (it may
-    not contain a backtick); a tilde opener's is free-form.
-    """
     for ln in lines:
         m = _FENCE_DELIM_RE.fullmatch(ln)
         if not m:
@@ -645,11 +580,6 @@ _INDENTED_CODE_RE = re.compile(r"(?: {4}|\t)")
 
 
 def _code_span_close(line: str, start: int, run: int) -> int:
-    """Return the end index of the code span opened by ``run`` backticks.
-
-    CommonMark closes a span only on a run of *exactly* ``run`` backticks, so a
-    longer run inside stays literal. Returns ``-1`` when the span never closes.
-    """
     close = re.compile(rf"(?<!`)`{{{run}}}(?!`)")
     m = close.search(line, start)
     return m.end() if m else -1
@@ -660,7 +590,6 @@ def _neutralize_plain(text: str) -> str:
 
 
 def _neutralize_refs_inline(line: str) -> str:
-    """Split ``#``/``!`` from a following number, except inside markup."""
     out: list[str] = []
     plain_start = 0
     i = 0

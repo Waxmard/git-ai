@@ -1,10 +1,3 @@
-"""Console-script entry point for the pip-installed `git-ai` / `aigit` CLIs.
-
-A source checkout or editable install runs the repo's ``bin/git-ai``; the wheel
-runs the bundled Bash under ``git_ai/_sh/``. This points it at the installed
-package (``GIT_AI_PKG_DIR``) and execs it — no Python reimplementation.
-"""
-
 from __future__ import annotations
 
 import os

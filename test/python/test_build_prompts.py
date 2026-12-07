@@ -1,5 +1,3 @@
-"""Tests for prompt builders, response parsers, and diff helpers."""
-
 from __future__ import annotations
 
 import pytest
@@ -76,7 +74,6 @@ def test_derive_diff_stat_binary_file() -> None:
 
 
 def test_derive_diff_stat_skips_header_lines() -> None:
-    """+++/--- header lines are not counted as insertions/deletions."""
     diff = (
         "diff --git a/x.txt b/x.txt\n"
         "--- a/x.txt\n"

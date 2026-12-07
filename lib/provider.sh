@@ -85,7 +85,7 @@ _stage_request_body() {
   body_file=$(mktemp "${TMPDIR:-/tmp}/git-ai-body.XXXXXX") || return 1
   GIT_AI_SHAPE="$1" GIT_AI_PROMPT="$2" GIT_AI_MODEL="${3:-}" GIT_AI_BODY_FILE="$body_file" \
     "${GIT_AI_PYTHON:-python3}" -c '
-import json, os, sys
+import json, os, re, sys
 shape = os.environ["GIT_AI_SHAPE"]
 prompt = os.environ["GIT_AI_PROMPT"]
 model = os.environ["GIT_AI_MODEL"]
@@ -95,7 +95,9 @@ if shape == "gemini":
       "systemInstruction": {"parts": [{"text": prompt}]},
       "contents": [{"role": "user", "parts": [{"text": text}]}],
     }
-elif shape == "openai":
+    if re.match(r"gemini-(?:[3-9]|\d{2,})", model):
+        body["generationConfig"] = {"thinkingConfig": {"thinkingLevel": "LOW"}}
+elif shape in ("openai", "deepseek"):
     body = {
       "model": model,
       "messages": [
@@ -103,6 +105,8 @@ elif shape == "openai":
         {"role": "user", "content": text},
       ],
     }
+    if shape == "deepseek":
+        body["thinking"] = {"type": "disabled"}
 else:
     body = {
       "max_tokens": 8192,
@@ -177,7 +181,7 @@ _run_gemini_api() {
     "$model" "$key" || die "failed to create curl config file"
   # No -f: a rejected key or unknown model is a 4xx whose body explains why, and
   # this is the path a stale key lands on.
-  _post_json response "Gemini API" "$cfg" gemini "" "$prompt" "$input" -w '\n%{http_code}'
+  _post_json response "Gemini API" "$cfg" gemini "$model" "$prompt" "$input" -w '\n%{http_code}'
   http="${response##*$'\n'}"
   response="${response%$'\n'*}"
   if [[ "$http" != 2* ]]; then
@@ -256,7 +260,7 @@ _run_vertex_api() {
   url=$(_vertex_endpoint "$project" "$region" "$publisher" "$model" "$method")
   _curl_cfg curl_cfg 'header = "Authorization: Bearer %s"\n' "$token" ||
     die "failed to create curl config file"
-  _post_json response "${label} API" "$curl_cfg" "$shape" "" "$prompt" "$input" -f "$url"
+  _post_json response "${label} API" "$curl_cfg" "$shape" "$model" "$prompt" "$input" -f "$url"
   "$extract" <<<"$response" || die "Failed to parse ${label} response"
 }
 
@@ -285,10 +289,14 @@ _run_openai_compat_api() {
   local input="$4"
   local key="$5"
   local label="$6"
-  local response curl_cfg
+  local response curl_cfg shape
+  case "$base" in
+    https://api.deepseek.com*) shape=deepseek ;;
+    *) shape=openai ;;
+  esac
   _curl_cfg curl_cfg 'header = "Authorization: Bearer %s"\n' "$key" ||
     die "failed to create curl config file"
-  _post_json response "$label" "$curl_cfg" openai "$model" "$prompt" "$input" \
+  _post_json response "$label" "$curl_cfg" "$shape" "$model" "$prompt" "$input" \
     -f "${base}/chat/completions"
   _extract_openai_text <<<"$response" || die "Failed to parse ${label} response"
 }
@@ -319,8 +327,9 @@ run_provider() {
         die "Claude Code auth requires the Claude Code CLI. See: https://claude.ai/code"
       # --max-turns must exceed 1: reasoning models spend a turn thinking, so a
       # cap of 1 aborts with "Reached max turns" before any text is emitted.
-      _run_in_empty_dir claude -p "$prompt" --max-turns 3 --model "$model" \
-        --tools "" --strict-mcp-config --no-session-persistence <<<"$input" ||
+      _run_in_empty_dir env CLAUDE_CODE_SAFE_MODE=1 claude -p --system-prompt "$prompt" \
+        --max-turns 3 --model "$model" --tools "" --strict-mcp-config \
+        --no-session-persistence <<<"$input" ||
         die "Claude generation failed"
       ;;
     anthropic-api)

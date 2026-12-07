@@ -1,11 +1,3 @@
-"""Repo-local guidance: the repo-root ``.git-ai-instructions`` file.
-
-Free-form prose teaching git-ai a repo's house rules (commit scopes,
-type-classification overrides). Injected verbatim into the commit and PR
-prompts as a ``<repo_guidance>`` block, which the prompts treat as
-authoritative over their default heuristics.
-"""
-
 from __future__ import annotations
 
 from pathlib import Path

@@ -6,10 +6,21 @@ die() {
   exit 1
 }
 
+# _source_dir VAR — set VAR to the absolute directory of the file that calls
+# this. Only a symlinked file (make install, an npm bin link) pays for
+# readlink; a plain path costs no subprocess.
+_source_dir() {
+  local __f="${BASH_SOURCE[1]}"
+  [[ -L "$__f" ]] && __f=$(readlink -f "$__f")
+  [[ "$__f" == /* ]] || __f="$PWD/$__f"
+  printf -v "$1" '%s' "${__f%/*}"
+}
+_source_dir _AI_COMMON_DIR
+
 # Directory holding the bundled Python package (prompts, CLIs, data files).
 # Defaults to the repo/symlink layout (sibling of lib/); the pip launcher
 # overrides it via env to point at the installed git_ai package.
-GIT_AI_PKG_DIR="${GIT_AI_PKG_DIR:-$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../python/git_ai}"
+GIT_AI_PKG_DIR="${GIT_AI_PKG_DIR:-${_AI_COMMON_DIR}/../python/git_ai}"
 [[ -d "$GIT_AI_PKG_DIR" ]] || die "GIT_AI_PKG_DIR not found: $GIT_AI_PKG_DIR (use the git-ai console script, not _sh/bin/git-ai directly)"
 
 # python3 backs response formatting and every provider API call, so name a
@@ -44,12 +55,15 @@ _rm_on_exit() {
   trap 'exit 129' HUP
 }
 
-# Print $1 with leading/trailing whitespace stripped.
-_trim() {
-  local s="$1"
-  s="${s#"${s%%[![:space:]]*}"}"
-  printf '%s' "${s%"${s##*[![:space:]]}"}"
+# _trim_to VAR STRING — assign STRING with leading/trailing whitespace stripped
+# to VAR without a subshell fork; _trim prints the same result.
+_trim_to() {
+  local __s="$2"
+  __s="${__s#"${__s%%[![:space:]]*}"}"
+  printf -v "$1" '%s' "${__s%"${__s##*[![:space:]]}"}"
 }
+
+_trim() { local __t; _trim_to __t "$1"; printf '%s' "$__t"; }
 
 _is_interactive() {
   [[ "${GIT_AI_FORCE_INTERACTIVE:-}" == "1" ]] && return 0
@@ -165,7 +179,6 @@ push_choice_history() {
 # Submodules — ai-common.sh is the umbrella entry point; sourcing it pulls in
 # the full helper surface. Split out for file size / readability.
 # ---------------------------------------------------------------------------
-_AI_COMMON_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 # shellcheck source=lib/auth.sh
 source "${_AI_COMMON_DIR}/auth.sh"
 # shellcheck source=lib/discovery.sh

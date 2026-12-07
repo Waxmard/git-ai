@@ -26,8 +26,7 @@ write_curl_stub() {
     printf 'cat <<'\''BODY_EOF'\''\n'
     cat
     printf 'BODY_EOF\nprintf %s\n' "$1"
-  } >"${STUB_BIN}/curl"
-  chmod +x "${STUB_BIN}/curl"
+  } | write_stub "${STUB_BIN}/curl"
 }
 
 @test "_run_gemini_api: joins text parts and skips the thinking ones" {

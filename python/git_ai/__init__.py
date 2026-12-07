@@ -1,5 +1,3 @@
-"""Provider-agnostic prompt/styling toolkit for LLM-powered git workflows."""
-
 from ._generate import (
     BODY_WRAP_WIDTH,
     SUBJECT_LIMIT,

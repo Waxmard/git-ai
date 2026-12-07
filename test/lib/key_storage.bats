@@ -83,12 +83,11 @@ teardown() {
 # --- store_api_key ---------------------------------------------------------
 
 write_security_stub() {
-  cat >"${STUB_BIN}/security" <<'EOF'
+  write_stub "${STUB_BIN}/security" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$SECURITY_LOG"
 exit 0
 EOF
-  chmod +x "${STUB_BIN}/security"
 }
 
 @test "store_api_key: writes to the keychain under the given service" {

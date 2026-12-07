@@ -1,5 +1,3 @@
-"""Tests for git-ai ignore-pattern resolution."""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -93,7 +91,6 @@ def test_to_pathspec_args_builds_excludes() -> None:
 
 
 def test_to_pathspec_args_normalizes_a_directory_pattern() -> None:
-    """A trailing slash must not produce ``**/vendor//**``."""
     assert to_pathspec_args(["vendor/"]) == [
         "--",
         ":/",

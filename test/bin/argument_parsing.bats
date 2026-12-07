@@ -22,8 +22,7 @@ setup() {
   # curl on this machine — seconds of subprocess time, nondeterministic result.
   stub=$(mktemp -d)
   for c in curl security secret-tool pass kwallet-query gcloud npm; do
-    printf '#!/bin/sh\nexit 1\n' >"${stub}/${c}"
-    chmod +x "${stub}/${c}"
+    printf '#!/bin/sh\nexit 1\n' | write_stub "${stub}/${c}"
   done
   mkdir -p "${xdg}/git-ai/models-cache"
   printf 'claude-sonnet-4-6\n' >"${xdg}/git-ai/models-cache/claude-code.list"

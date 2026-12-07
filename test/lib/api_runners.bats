@@ -23,8 +23,7 @@ write_curl_stub() {
     printf 'cat <<'\''BODY_EOF'\''\n'
     cat
     printf 'BODY_EOF\nexit %s\n' "$1"
-  } >"${STUB_BIN}/curl"
-  chmod +x "${STUB_BIN}/curl"
+  } | write_stub "${STUB_BIN}/curl"
 }
 
 @test "_run_anthropic_api: posts to the messages endpoint and prints the text" {
@@ -55,6 +54,16 @@ JSON
   assert_output "feat: add thing"
   grep -qx 'https://example.test/v1/chat/completions' "${TEST_DIR}/curl-args"
   grep -q 'gpt-test' "${TEST_DIR}/curl-body"
+  ! grep -q '"thinking"' "${TEST_DIR}/curl-body"
+}
+
+@test "_run_openai_compat_api: a DeepSeek base_url turns thinking off" {
+  write_curl_stub 0 <<'JSON'
+{"choices":[{"message":{"content":"feat: add thing"}}]}
+JSON
+  PATH="${STUB_BIN}:$PATH" run _run_openai_compat_api "https://api.deepseek.com" "deepseek-flash" "prompt" "input" "k" "DeepSeek"
+  assert_success
+  grep -q '"thinking"' "${TEST_DIR}/curl-body"
 }
 
 @test "_run_openai_compat_api: a curl failure names the label" {

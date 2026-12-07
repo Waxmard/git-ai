@@ -20,19 +20,17 @@ teardown() {
 }
 
 write_cli_stub() {
-  printf '#!/usr/bin/env bash\nexit 0\n' >"${STUB_BIN}/$1"
-  chmod +x "${STUB_BIN}/$1"
+  printf '#!/usr/bin/env bash\nexit 0\n' | write_stub "${STUB_BIN}/$1"
 }
 
 write_adc_gcloud_stub() {
-  cat >"${STUB_BIN}/gcloud" <<'EOF'
+  write_stub "${STUB_BIN}/gcloud" <<'EOF'
 #!/usr/bin/env bash
 if [[ "$1 $2 $3" == "auth application-default print-access-token" ]]; then
   printf 'adc-token\n'; exit 0
 fi
 exit 1
 EOF
-  chmod +x "${STUB_BIN}/gcloud"
 }
 
 # --- CLI providers ---------------------------------------------------------

@@ -1,5 +1,3 @@
-"""Tests for diff-size hard-fail guard in prompt builders."""
-
 from __future__ import annotations
 
 import pytest

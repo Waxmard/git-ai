@@ -1,5 +1,3 @@
-"""Lightweight PR prompt selection and input assembly helpers."""
-
 from __future__ import annotations
 
 from typing import Literal
@@ -28,14 +26,6 @@ def build_mr_prompt_input(
     repo_guidance: str | None = None,
     diff_scope: DiffScope = "since_existing",
 ) -> tuple[str, str]:
-    """Return (prompt_filename, user_input) for MR generation.
-
-    ``churn_subjects`` reach the two-pass draft so those commits fold into the
-    feature they refine instead of becoming standalone sections.
-    ``repo_guidance`` leads the input as an authoritative block.
-    ``diff_scope`` picks the update prompt that matches what ``diff`` spans; see
-    :func:`git_ai.build_mr_prompt`.
-    """
     if diff_scope not in DIFF_SCOPES:
         raise ValueError(f"diff_scope must be one of {DIFF_SCOPES}, got {diff_scope!r}")
     if release_context is None:
