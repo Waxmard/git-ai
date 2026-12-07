@@ -97,7 +97,7 @@ provider_blocked_dir() {
   [[ "$1" == *@* ]] && raw+=",$(vertex_config_value "${1%%@*}" deny_dirs)"
   IFS=',' read -ra entries <<<"$raw"
   for e in "${entries[@]}"; do
-    e=$(_trim "$e")
+    _trim_to e "$e"
     [[ -n "$e" ]] || continue
     d=$(cd "${e/#\~/$HOME}" 2>/dev/null && pwd -P) || continue
     if [[ "$here" == "$d" || "$here" == "${d%/}"/* ]]; then
@@ -342,7 +342,7 @@ parse_user_options() {
   local line trimmed section="" value emitted=$'\n'
   while IFS= read -r line || [[ -n "$line" ]]; do
     # Strip inline # comment then surrounding whitespace.
-    trimmed=$(_trim "${line%%#*}")
+    _trim_to trimmed "${line%%#*}"
     [[ -n "$trimmed" ]] || continue
 
     if [[ "$trimmed" =~ ^\[([^][]+)\]$ ]]; then
@@ -400,7 +400,7 @@ vertex_config_value() {
 
   local line trimmed section="" key val
   while IFS= read -r line || [[ -n "$line" ]]; do
-    trimmed=$(_trim "${line%%#*}")
+    _trim_to trimmed "${line%%#*}"
     [[ -n "$trimmed" ]] || continue
 
     if [[ "$trimmed" =~ ^\[([^][]+)\]$ ]]; then
@@ -410,8 +410,8 @@ vertex_config_value() {
 
     [[ "$section" == "$want_provider" ]] || continue
     [[ "$trimmed" == *=* ]] || continue
-    key=$(_trim "${trimmed%%=*}")
-    val=$(_trim "${trimmed#*=}")
+    _trim_to key "${trimmed%%=*}"
+    _trim_to val "${trimmed#*=}"
     if [[ "$key" == "$want_key" ]]; then
       # Match a literal leading '~/' and expand it ourselves; the tilde is data
       # here, not a path to be shell-expanded.

@@ -141,6 +141,15 @@ _commit_prompt_and_run() {
 # Subcommands
 # ---------------------------------------------------------------------------
 
+_default_base() {
+  local b
+  b=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null) || b=""
+  if [[ -z "$b" ]]; then
+    b=$(git remote show origin 2>/dev/null | sed -n 's/.*HEAD branch: //p')
+  fi
+  printf '%s\n' "${b#origin/}"
+}
+
 cmd_commit() {
   require_python
   local PROVIDER MODEL BASE=""
@@ -312,10 +321,8 @@ cmd_pr() {
   local GIT_DIR
   GIT_DIR=$(git rev-parse --git-dir)
 
-  if [[ -z "$BASE" ]]; then
-    BASE=$(git remote show origin 2>/dev/null | sed -n 's/.*HEAD branch: //p')
-    BASE=${BASE:-main}
-  fi
+  [[ -n "$BASE" ]] || BASE=$(_default_base)
+  BASE=${BASE:-main}
   local PREP_OUTPUT PREP_FILE
   PREP_FILE=$(mktemp) || die "failed to allocate temp file"
   local prep_cmd=(

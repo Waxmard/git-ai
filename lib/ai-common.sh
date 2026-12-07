@@ -44,12 +44,15 @@ _rm_on_exit() {
   trap 'exit 129' HUP
 }
 
-# Print $1 with leading/trailing whitespace stripped.
-_trim() {
-  local s="$1"
-  s="${s#"${s%%[![:space:]]*}"}"
-  printf '%s' "${s%"${s##*[![:space:]]}"}"
+# _trim_to VAR STRING — assign STRING with leading/trailing whitespace stripped
+# to VAR without a subshell fork; _trim prints the same result.
+_trim_to() {
+  local __s="$2"
+  __s="${__s#"${__s%%[![:space:]]*}"}"
+  printf -v "$1" '%s' "${__s%"${__s##*[![:space:]]}"}"
 }
+
+_trim() { local __t; _trim_to __t "$1"; printf '%s' "$__t"; }
 
 _is_interactive() {
   [[ "${GIT_AI_FORCE_INTERACTIVE:-}" == "1" ]] && return 0
