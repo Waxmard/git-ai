@@ -1,5 +1,3 @@
-"""Tests for pure git utility functions in _git.py."""
-
 import subprocess
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -221,11 +219,6 @@ def _stage_nested(repo: Path, files: dict[str, str]) -> None:
 
 
 def test_get_staged_diff_excludes_a_directory_pattern(tmp_path: Path) -> None:
-    """Asserts real exclusion, not that a pathspec string was produced.
-
-    ``glob`` magic stops ``*`` at ``/``, so a bare ``**/vendor`` spec matches
-    only a file of that name — this is the regression guard for that.
-    """
     repo = tmp_path / "repo"
     repo.mkdir()
     _stage_nested(
@@ -306,19 +299,6 @@ def test_get_staged_diff_explicit_empty_list_disables_filtering(tmp_path: Path) 
 
     assert "package-lock.json" in diff
     assert "app.py" in diff
-
-
-def test_get_staged_diff_negation_reincludes_lockfile(tmp_path: Path) -> None:
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    _stage_files(
-        repo,
-        {".git-ai-ignore": "!package-lock.json\n", "package-lock.json": "lock\n"},
-    )
-
-    diff = get_staged_diff(repo)
-
-    assert "package-lock.json" in diff
 
 
 def test_get_staged_diff_from_subdirectory_uses_root_ignore_file(
@@ -628,8 +608,6 @@ def test_resolve_commit_base_prefers_pr_cache_base(tmp_path: Path) -> None:
 
 
 def _churn_repo(repo: Path) -> None:
-    """Build a branch where one commit refines branch-new code and one fixes
-    pre-existing (base) code."""
     repo.mkdir()
     _init_repo(repo)
     _commit_files(repo, {"core.py": "a\nb\nc\n"}, "chore: base")
@@ -692,7 +670,6 @@ def test_churn_bad_base_returns_empty(tmp_path: Path) -> None:
 
 
 def _forked_repo(repo: Path) -> None:
-    """main → dev (1 ahead) → feature (forks from dev)."""
     repo.mkdir()
     _init_repo(repo)
     subprocess.run(

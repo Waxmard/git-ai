@@ -1,5 +1,3 @@
-"""Tests for wrap_commit_body — mirrors test/lib/wrap_commit_body.bats."""
-
 from git_ai import BODY_WRAP_WIDTH, wrap_commit_body
 
 LONG = (

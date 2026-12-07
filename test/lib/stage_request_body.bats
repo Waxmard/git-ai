@@ -41,6 +41,27 @@ print(data)
   assert_equal "$(field "$file" messages.1.content)" "the diff"
 }
 
+@test "_stage_request_body: gemini 3+ asks for low thinking, older or unset models do not" {
+  local new old none
+  new=$(printf 'the diff' | _stage_request_body gemini "the prompt" "gemini-4-x")
+  assert_equal "$(field "$new" generationConfig.thinkingConfig.thinkingLevel)" "LOW"
+  old=$(printf 'the diff' | _stage_request_body gemini "the prompt" "gemini-2.5-flash")
+  assert_equal "$(field "$old" generationConfig)" "None"
+  none=$(printf 'the diff' | _stage_request_body gemini "the prompt")
+  assert_equal "$(field "$none" generationConfig)" "None"
+}
+
+@test "_stage_request_body: deepseek is the openai body with thinking disabled" {
+  local ds oa
+  ds=$(printf 'the diff' | _stage_request_body deepseek "the prompt" "ds-test")
+  assert_equal "$(field "$ds" thinking.type)" "disabled"
+  assert_equal "$(field "$ds" model)" "ds-test"
+  assert_equal "$(field "$ds" messages.0.content)" "the prompt"
+  assert_equal "$(field "$ds" messages.1.content)" "the diff"
+  oa=$(printf 'the diff' | _stage_request_body openai "the prompt" "gpt-test")
+  assert_equal "$(field "$oa" thinking)" "None"
+}
+
 @test "_stage_request_body: anthropic sends the model, vertex sends the api version" {
   local direct vertex
   direct=$(printf 'the diff' | _stage_request_body anthropic "the prompt" "claude-test")

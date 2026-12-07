@@ -1,5 +1,3 @@
-"""Tests for the pip console-script launcher (_launcher.main)."""
-
 from __future__ import annotations
 
 import os
@@ -12,7 +10,6 @@ from git_ai import _launcher
 
 
 def _point_pkg_dir_at(monkeypatch: pytest.MonkeyPatch, pkg_dir: Path) -> None:
-    """Make _launcher resolve its package dir to ``pkg_dir``."""
     monkeypatch.setattr(_launcher, "__file__", str(pkg_dir / "_launcher.py"))
 
 

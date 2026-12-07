@@ -29,3 +29,10 @@ teardown() {
   assert_success
   assert_line --index 0 "codex|Codex CLI"
 }
+
+@test "git-ai: resolves lib/ when invoked through a symlink" {
+  ln -s "${REPO_ROOT}/bin/git-ai" "$TEST_REPO/git-ai-link"
+  run "$TEST_REPO/git-ai-link" providers commit
+  assert_success
+  assert_line --partial "|"
+}

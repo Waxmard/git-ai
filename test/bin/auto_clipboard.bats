@@ -13,11 +13,10 @@ setup() {
   STUB_BIN="${TEST_DIR}/bin"
   CLIPBOARD_FILE="${TEST_DIR}/clipboard.txt"
   mkdir -p "$STUB_BIN"
-  cat >"${STUB_BIN}/pbcopy" <<EOF
+  write_stub "${STUB_BIN}/pbcopy" <<EOF
 #!/usr/bin/env bash
 cat >"${CLIPBOARD_FILE}"
 EOF
-  chmod +x "${STUB_BIN}/pbcopy"
   export PATH="${STUB_BIN}:${PATH}"
   export CLIPBOARD_FILE
 
@@ -54,11 +53,10 @@ teardown() {
 }
 
 @test "cmd_commit: interactive mode updates clipboard when editor modifies message" {
-  cat >"${STUB_BIN}/edit-msg" <<'EOF'
+  write_stub "${STUB_BIN}/edit-msg" <<'EOF'
 #!/usr/bin/env bash
 printf 'fix: edited in buffer\n' >"$1"
 EOF
-  chmod +x "${STUB_BIN}/edit-msg"
 
   GIT_EDITOR="${STUB_BIN}/edit-msg" GIT_AI_FORCE_INTERACTIVE=1 run --separate-stderr cmd_commit "codex:gpt-5.4-mini"
 

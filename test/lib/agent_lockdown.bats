@@ -12,10 +12,11 @@ setup() {
   export LOG="${STUB}/log"
   PATH="${STUB}:$PATH"
   for cli in claude codex agy; do
-    cat >"${STUB}/${cli}" <<'EOF'
+    write_stub "${STUB}/${cli}" <<'EOF'
 #!/bin/sh
 pwd -P >"$LOG"
 printf '[%s]' "$@" >>"$LOG"
+[ "${0##*/}" = claude ] && printf '[safe=%s]' "$CLAUDE_CODE_SAFE_MODE" >>"$LOG"
 [ "${0##*/}" = agy ] && cat >"${STUB}/stdin"
 prev=
 for arg in "$@"; do
@@ -24,7 +25,6 @@ for arg in "$@"; do
 done
 [ "${0##*/}" = codex ] || echo ok
 EOF
-    chmod +x "${STUB}/${cli}"
   done
 }
 
@@ -47,6 +47,9 @@ assert_ran_outside_repo() {
   assert_output --partial ok
   assert_ran_outside_repo
   grep -qF '[--tools][]' "$LOG"
+  grep -qF '[-p]' "$LOG"
+  grep -qF '[--system-prompt][p]' "$LOG"
+  grep -qF '[safe=1]' "$LOG"
 }
 
 @test "run_provider: codex runs in a removed empty dir, read-only, no user config, no shell" {

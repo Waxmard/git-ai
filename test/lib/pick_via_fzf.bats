@@ -24,11 +24,10 @@ teardown() {
 @test "pick_via_fzf returns 1 when GIT_AI_NO_FZF is set" {
   local stub_dir
   stub_dir="$(mktemp -d)"
-  cat >"${stub_dir}/fzf" <<'SH'
+  write_stub "${stub_dir}/fzf" <<'SH'
 #!/bin/bash
 exit 0
 SH
-  chmod +x "${stub_dir}/fzf"
   GIT_AI_NO_FZF=1 PATH="${stub_dir}:${PATH}" run pick_via_fzf commit
   assert_failure 1
   rm -rf "$stub_dir"

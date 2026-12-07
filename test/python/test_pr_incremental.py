@@ -1,5 +1,3 @@
-"""Tests for repo-mode incremental PR generation helpers."""
-
 from __future__ import annotations
 
 import os
@@ -136,7 +134,6 @@ def test_prepare_repo_pr_context_rejects_fresh_and_previous_sha(tmp_path: Path) 
 def test_caller_flow_caches_and_short_circuits_on_unchanged_head(
     tmp_path: Path,
 ) -> None:
-    """End-to-end repo-mode caller flow: generate → save → reuse without LLM."""
     repo = _make_repo(tmp_path)
     _commit(repo, "one.txt", "one\n", "feat: add first")
 
@@ -553,7 +550,6 @@ def test_prepare_stamps_fingerprint_when_regenerating(tmp_path: Path) -> None:
 
 
 def test_repo_pr_context_annotations_resolve_at_runtime() -> None:
-    """RepoPrContext is public, so a serialization layer may reflect over it."""
     assert typing.get_type_hints(RepoPrContext)["diff_scope"] == DiffScope
 
 

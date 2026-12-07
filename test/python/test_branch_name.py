@@ -1,5 +1,3 @@
-"""Tests for branch-name sanitization, derivation, and PR marker parsing."""
-
 from __future__ import annotations
 
 import pytest

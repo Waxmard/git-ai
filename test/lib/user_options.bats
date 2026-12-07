@@ -153,8 +153,7 @@ EOF
   stub="$(mktemp -d)"
   local c
   for c in curl security secret-tool pass kwallet-query gcloud; do
-    printf '#!/bin/sh\nexit 1\n' >"${stub}/${c}"
-    chmod +x "${stub}/${c}"
+    printf '#!/bin/sh\nexit 1\n' | write_stub "${stub}/${c}"
   done
   PATH="${stub}:${PATH}" \
     mkdir -p "${TEST_XDG}/git-ai/models-cache"

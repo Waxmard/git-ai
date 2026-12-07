@@ -1,5 +1,3 @@
-"""Shared incremental PR-generation helpers for repo-mode callers."""
-
 from __future__ import annotations
 
 import shutil
@@ -131,12 +129,6 @@ def _adopt_renamed_cache(
     base_branch: str,
     head_sha: str,
 ) -> None:
-    """Move a renamed branch's cache entry under its new name. Best-effort.
-
-    An entry is adopted only when the branch it records is gone, it was saved
-    against the same base, and its saved HEAD is the current HEAD. Two or more
-    such entries are ambiguous and left alone.
-    """
     root = Path(git_dir) / "pr-cache"
     if not current_branch or not root.is_dir():
         return
@@ -225,7 +217,6 @@ def _rewritten_cache_check(
     current_branch: str | None,
     effective_existing: str | None,
 ) -> tuple[str | None, str, bool]:
-    """Return (content_id, warning, whether the rewrite preserved the content)."""
     content_id = branch_content_id(repo_path, base_ref) if base_ref else None
     unchanged = bool(
         content_id
@@ -310,15 +301,6 @@ def _resolve_cache_state(
     previous_head_sha: str | None,
     fresh: bool,
 ) -> tuple[str | None, str, bool, bool]:
-    """Return the PR text to refine, the diff base, and two flags.
-
-    The flags are whether HEAD was rewritten and whether a stale cache was
-    dropped. A cached SHA that is no longer an ancestor of HEAD means a rebase,
-    amend or reset replaced the branch: the incremental base is gone, so the
-    caller falls back to the base branch. A cache left by an earlier branch of
-    the same name (see ``_is_stale_branch_cache``) is deleted from disk and
-    ignored.
-    """
     cached_pr: str | None = None
     cached_sha: str | None = None
     if not fresh and current_branch:

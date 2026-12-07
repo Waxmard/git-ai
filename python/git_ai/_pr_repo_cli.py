@@ -1,5 +1,3 @@
-"""CLI helpers for repo-mode PR prompt building/cache persistence."""
-
 from __future__ import annotations
 
 import argparse

@@ -10,8 +10,7 @@ setup_file() {
   export STUB_DIR="$(mktemp -d)"
   local c
   for c in curl security secret-tool pass kwallet-query gcloud; do
-    printf '#!/bin/sh\nexit 1\n' >"${STUB_DIR}/${c}"
-    chmod +x "${STUB_DIR}/${c}"
+    printf '#!/bin/sh\nexit 1\n' | write_stub "${STUB_DIR}/${c}"
   done
   export CACHE_TPL="$(mktemp -d)"
   printf 'claude-haiku-4-5-20251001\nclaude-sonnet-4-6\nclaude-opus-4-6\n' >"${CACHE_TPL}/claude-code.list"

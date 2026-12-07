@@ -1,5 +1,3 @@
-"""Tests for strip_fences — mirrors test/lib/strip_fences.bats."""
-
 import pytest
 from git_ai import strip_fences
 

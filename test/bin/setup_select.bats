@@ -107,8 +107,7 @@ EOF
 
 @test "_setup_pick_projects: free-text fallback splits a comma list" {
   local stub; stub="$(mktemp -d)"
-  printf '#!/bin/sh\nexit 1\n' >"${stub}/gcloud"  # no project list → free-text path
-  chmod +x "${stub}/gcloud"
+  printf '#!/bin/sh\nexit 1\n' | write_stub "${stub}/gcloud"  # no project list → free-text path
   run bash -c '
     export PATH="'"${stub}"':$PATH"
     source "'"${REPO_ROOT}"'/lib/ai-common.sh"
@@ -208,7 +207,7 @@ _edit_menu() {
 _detect() {
   local stub
   stub="$(mktemp -d)"
-  cat >"${stub}/gcloud" <<'EOF'
+  write_stub "${stub}/gcloud" <<'EOF'
 #!/bin/bash
 case "$1 $2" in
   "config get-value") printf '%s\n' "${STUB_ACTIVE}" ;;
@@ -222,7 +221,6 @@ case "$1 $2" in
     ;;
 esac
 EOF
-  chmod +x "${stub}/gcloud"
   STUB_ACTIVE="$1" STUB_ENABLED="$2" PATH="${stub}:$PATH" bash -c '
     source "'"${REPO_ROOT}"'/lib/ai-common.sh"
     source "'"${REPO_ROOT}"'/bin/git-ai"
@@ -260,8 +258,7 @@ EOF
 @test "_setup_detect_vertex_project: gcloud erroring yields empty" {
   local stub
   stub="$(mktemp -d)"
-  printf '#!/bin/sh\nexit 1\n' >"${stub}/gcloud"
-  chmod +x "${stub}/gcloud"
+  printf '#!/bin/sh\nexit 1\n' | write_stub "${stub}/gcloud"
   run env PATH="${stub}:$PATH" bash -c '
     source "'"${REPO_ROOT}"'/lib/ai-common.sh"
     source "'"${REPO_ROOT}"'/bin/git-ai"
@@ -291,8 +288,7 @@ EOF
 @test "_setup_choose_vertex_projects: attaching a project keeps the one already configured" {
   printf '[vertex-gemini@old-proj]\ngemini-3.5-flash\n' >"$CONF"
   local stub; stub="$(mktemp -d)"
-  printf '#!/bin/sh\nexit 1\n' >"${stub}/gcloud"  # free-text fallback path
-  chmod +x "${stub}/gcloud"
+  printf '#!/bin/sh\nexit 1\n' | write_stub "${stub}/gcloud"  # free-text fallback path
   run bash -c '
     export PATH="'"${stub}"':$PATH"
     source "'"${REPO_ROOT}"'/lib/ai-common.sh"
@@ -312,8 +308,7 @@ EOF
 @test "_setup_change_vertex_projects: custom row replaces the current list" {
   printf '[vertex-gemini@a]\n\n[vertex-gemini@b]\n' >"$CONF"
   local stub; stub="$(mktemp -d)"
-  printf '#!/bin/sh\nexit 1\n' >"${stub}/gcloud"
-  chmod +x "${stub}/gcloud"
+  printf '#!/bin/sh\nexit 1\n' | write_stub "${stub}/gcloud"
   run bash -c '
     export PATH="'"${stub}"':$PATH"
     source "'"${REPO_ROOT}"'/lib/ai-common.sh"
@@ -335,8 +330,7 @@ EOF
 @test "_setup_change_vertex_projects: a repeated id in the custom row yields one section" {
   printf '[vertex-gemini@b]\n' >"$CONF"
   local stub; stub="$(mktemp -d)"
-  printf '#!/bin/sh\nexit 1\n' >"${stub}/gcloud"
-  chmod +x "${stub}/gcloud"
+  printf '#!/bin/sh\nexit 1\n' | write_stub "${stub}/gcloud"
   run bash -c '
     export PATH="'"${stub}"':$PATH"
     source "'"${REPO_ROOT}"'/lib/ai-common.sh"
@@ -369,8 +363,7 @@ EOF
 @test "_setup_change_vertex_projects: cancelling keeps the current list" {
   printf '[vertex-gemini@a]\n\n[vertex-gemini@b]\n' >"$CONF"
   local stub; stub="$(mktemp -d)"
-  printf '#!/bin/sh\nexit 1\n' >"${stub}/gcloud"
-  chmod +x "${stub}/gcloud"
+  printf '#!/bin/sh\nexit 1\n' | write_stub "${stub}/gcloud"
   run bash -c '
     export PATH="'"${stub}"':$PATH"
     source "'"${REPO_ROOT}"'/lib/ai-common.sh"
@@ -389,8 +382,7 @@ EOF
 @test "_setup_change_vertex_projects: selecting only the sentinel keeps the list" {
   printf '[vertex-gemini@a]\n\n[vertex-gemini@b]\n' >"$CONF"
   local stub; stub="$(mktemp -d)"
-  printf '#!/bin/sh\nexit 1\n' >"${stub}/gcloud"
-  chmod +x "${stub}/gcloud"
+  printf '#!/bin/sh\nexit 1\n' | write_stub "${stub}/gcloud"
   run bash -c '
     export PATH="'"${stub}"':$PATH"
     source "'"${REPO_ROOT}"'/lib/ai-common.sh"
@@ -480,8 +472,7 @@ EOF
 @test "_setup_change_vertex_projects: picking the id an alias targets adds nothing" {
   printf '[vertex-anthropic@acme]\nproject = acme-prod\nclaude-x\n' >"$CONF"
   local stub; stub="$(mktemp -d)"
-  printf '#!/bin/sh\nexit 1\n' >"${stub}/gcloud"
-  chmod +x "${stub}/gcloud"
+  printf '#!/bin/sh\nexit 1\n' | write_stub "${stub}/gcloud"
   run bash -c '
     export PATH="'"${stub}"':$PATH"
     source "'"${REPO_ROOT}"'/lib/ai-common.sh"
@@ -554,8 +545,7 @@ EOF
 @test "_setup_vertex_assist: a typed project takes over the base-section pins" {
   printf '[vertex-gemini]\ngemini-x\n\n[vertex-anthropic]\nclaude-x\n' >"$CONF"
   local stub; stub="$(mktemp -d)"
-  printf '#!/bin/sh\nexit 1\n' >"${stub}/gcloud"
-  chmod +x "${stub}/gcloud"
+  printf '#!/bin/sh\nexit 1\n' | write_stub "${stub}/gcloud"
   run env -u GOOGLE_VERTEX_PROJECT -u GOOGLE_CLOUD_PROJECT bash -c '
     export PATH="'"${stub}"':$PATH"
     source "'"${REPO_ROOT}"'/lib/ai-common.sh"
@@ -811,8 +801,7 @@ EOF
 
 # fzf stub that echoes its argv and confirms with no selection.
 _stub_fzf() {
-  printf '#!/bin/sh\nprintf "%%s\\n" "$@" >&2\ncat >/dev/null\nexit 0\n' >"${1}/fzf"
-  chmod +x "${1}/fzf"
+  printf '#!/bin/sh\nprintf "%%s\\n" "$@" >&2\ncat >/dev/null\nexit 0\n' | write_stub "${1}/fzf"
 }
 
 @test "_setup_multiselect: preselect query marks the (current) rows on load" {
@@ -864,8 +853,7 @@ _stub_fzf() {
 
 @test "_setup_multiselect: Esc returns 2 so callers can keep the current state" {
   local stub; stub="$(mktemp -d)"
-  printf '#!/bin/sh\ncat >/dev/null\nexit 130\n' >"${stub}/fzf"
-  chmod +x "${stub}/fzf"
+  printf '#!/bin/sh\ncat >/dev/null\nexit 130\n' | write_stub "${stub}/fzf"
   run bash -c '
     export PATH="'"${stub}"':$PATH"
     unset GIT_AI_NO_FZF
@@ -880,8 +868,7 @@ _stub_fzf() {
 
 @test "_setup_multiselect: confirming with only the sentinel returns 0 and no rows" {
   local stub; stub="$(mktemp -d)"
-  printf '#!/bin/sh\ncat >/dev/null\nprintf "%%s\\n" "—|skip"\nexit 0\n' >"${stub}/fzf"
-  chmod +x "${stub}/fzf"
+  printf '#!/bin/sh\ncat >/dev/null\nprintf "%%s\\n" "—|skip"\nexit 0\n' | write_stub "${stub}/fzf"
   run bash -c '
     export PATH="'"${stub}"':$PATH"
     unset GIT_AI_NO_FZF
@@ -956,8 +943,7 @@ claude-sonnet-5
 gemini-3.6-flash
 EOF
   local stub; stub="$(mktemp -d)"
-  printf '#!/bin/sh\nexit 1\n' >"${stub}/gcloud"
-  chmod +x "${stub}/gcloud"
+  printf '#!/bin/sh\nexit 1\n' | write_stub "${stub}/gcloud"
   # "3" picks vertex, "new-proj" is the free-text project, the bare Enter accepts
   # the inherited pins the model editor opens pre-marked with.
   run bash -c '
@@ -982,7 +968,7 @@ EOF
 
 @test "_setup_gcloud_projects: sweeps every gcloud login, active account first" {
   local stub; stub="$(mktemp -d)"
-  cat >"${stub}/gcloud" <<'SH'
+  write_stub "${stub}/gcloud" <<'SH'
 #!/bin/sh
 case "$*" in
   *"auth list --filter=status:ACTIVE"*) echo b@y.com ;;
@@ -992,7 +978,6 @@ case "$*" in
   *) exit 1 ;;
 esac
 SH
-  chmod +x "${stub}/gcloud"
   run bash -c '
     export PATH="'"${stub}"':$PATH"
     source "'"${REPO_ROOT}"'/lib/ai-common.sh"
@@ -1009,7 +994,7 @@ SH
 
 @test "_setup_project_rows: tags rows with the account only when logins differ" {
   local stub; stub="$(mktemp -d)"
-  cat >"${stub}/gcloud" <<'SH'
+  write_stub "${stub}/gcloud" <<'SH'
 #!/bin/sh
 case "$*" in
   *"auth list --filter=status:ACTIVE"*) echo a@x.com ;;
@@ -1018,7 +1003,6 @@ case "$*" in
   *) exit 1 ;;
 esac
 SH
-  chmod +x "${stub}/gcloud"
   run bash -c '
     export PATH="'"${stub}"':$PATH"
     source "'"${REPO_ROOT}"'/lib/ai-common.sh"
@@ -1033,17 +1017,16 @@ SH
 @test "_setup_change_vertex_projects: the custom row accepts an unlistable project id" {
   printf '[vertex-gemini@a]\n\n[vertex-anthropic@a]\n' >"$CONF"
   local stub; stub="$(mktemp -d)"
-  printf '#!/bin/sh\nexit 1\n' >"${stub}/gcloud"
+  printf '#!/bin/sh\nexit 1\n' | write_stub "${stub}/gcloud"
   # Only the project picker is answered; the model prompt that follows a newly
   # attached project is cancelled, which leaves its pins alone.
-  cat >"${stub}/fzf" <<SH
+  write_stub "${stub}/fzf" <<SH
 #!/bin/sh
 cat >/dev/null
 [ -e "${stub}/picked" ] && exit 130
 : >"${stub}/picked"
 printf 'a|a (current)\n=custom=|custom\n'
 SH
-  chmod +x "${stub}/gcloud" "${stub}/fzf"
   run bash -c '
     export PATH="'"${stub}"':$PATH"
     unset GIT_AI_NO_FZF
@@ -1062,7 +1045,7 @@ SH
 
 @test "_setup_gcloud_projects: names the logins whose project listing failed" {
   local stub; stub="$(mktemp -d)"
-  cat >"${stub}/gcloud" <<'SH'
+  write_stub "${stub}/gcloud" <<'SH'
 #!/bin/sh
 case "$*" in
   *"auth list --filter=status:ACTIVE"*) echo a@x.com ;;
@@ -1072,7 +1055,6 @@ case "$*" in
   *) exit 1 ;;
 esac
 SH
-  chmod +x "${stub}/gcloud"
   run bash -c '
     export PATH="'"${stub}"':$PATH"
     source "'"${REPO_ROOT}"'/lib/ai-common.sh"
@@ -1088,14 +1070,13 @@ SH
 # --- _setup_offer_account_pin (project visible only to a non-active login) ---
 
 _account_stub() { # DIR — gcloud active as a@x.com, projects split across logins
-  cat >"${1}/gcloud" <<'SH'
+  write_stub "${1}/gcloud" <<'SH'
 #!/bin/sh
 case "$*" in
   *"auth list --filter=status:ACTIVE"*) echo a@x.com ;;
   *) exit 1 ;;
 esac
 SH
-  chmod +x "${1}/gcloud"
 }
 
 @test "_setup_offer_account_pin: offers to pin the login that can see the project" {
@@ -1167,8 +1148,7 @@ SH
 # --- _setup_probe_key (API key validation before storing) ---
 
 _curl_code_stub() { # DIR CODE
-  printf '#!/bin/sh\nprintf "%%s" "%s"\n' "$2" >"${1}/curl"
-  chmod +x "${1}/curl"
+  printf '#!/bin/sh\nprintf "%%s" "%s"\n' "$2" | write_stub "${1}/curl"
 }
 
 @test "_setup_probe_key: a 200 accepts the key" {
@@ -1212,8 +1192,7 @@ _curl_code_stub() { # DIR CODE
 
 @test "_setup_probe_key: keeps the key out of argv" {
   local stub; stub="$(mktemp -d)"
-  printf '#!/bin/sh\nprintf "%%s\\n" "$@" >&2\nprintf 200\n' >"${stub}/curl"
-  chmod +x "${stub}/curl"
+  printf '#!/bin/sh\nprintf "%%s\\n" "$@" >&2\nprintf 200\n' | write_stub "${stub}/curl"
   run bash -c '
     export PATH="'"${stub}"':$PATH"
     source "'"${REPO_ROOT}"'/lib/ai-common.sh"
@@ -1282,8 +1261,7 @@ _curl_code_stub() { # DIR CODE
   # could be probed and stored in place of the key the user actually typed.
   local stub; stub="$(mktemp -d)"
   _curl_code_stub "$stub" 200
-  printf '#!/bin/bash\nprintf "sk-clipboard-value"\n' >"$stub/pbpaste"
-  chmod +x "$stub/pbpaste"
+  printf '#!/bin/bash\nprintf "sk-clipboard-value"\n' | write_stub "$stub/pbpaste"
   run bash -c '
     export PATH="'"${stub}"':$PATH"
     source "'"${REPO_ROOT}"'/lib/ai-common.sh"
@@ -1301,8 +1279,7 @@ _curl_code_stub() { # DIR CODE
 @test "_setup_prompt_api_key: a swallowed paste falls back to the clipboard once confirmed" {
   local stub; stub="$(mktemp -d)"
   _curl_code_stub "$stub" 200
-  printf '#!/bin/bash\nprintf "sk-clipboard-value"\n' >"$stub/pbpaste"
-  chmod +x "$stub/pbpaste"
+  printf '#!/bin/bash\nprintf "sk-clipboard-value"\n' | write_stub "$stub/pbpaste"
   run bash -c '
     export PATH="'"${stub}"':$PATH"
     source "'"${REPO_ROOT}"'/lib/ai-common.sh"
@@ -1319,8 +1296,7 @@ _curl_code_stub() { # DIR CODE
 @test "_setup_prompt_api_key: declining the clipboard offer still skips" {
   local stub; stub="$(mktemp -d)"
   _curl_code_stub "$stub" 200
-  printf '#!/bin/bash\nprintf "sk-clipboard-value"\n' >"$stub/pbpaste"
-  chmod +x "$stub/pbpaste"
+  printf '#!/bin/bash\nprintf "sk-clipboard-value"\n' | write_stub "$stub/pbpaste"
   run bash -c '
     export PATH="'"${stub}"':$PATH"
     source "'"${REPO_ROOT}"'/lib/ai-common.sh"
