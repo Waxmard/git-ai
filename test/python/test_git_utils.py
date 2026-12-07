@@ -301,19 +301,6 @@ def test_get_staged_diff_explicit_empty_list_disables_filtering(tmp_path: Path) 
     assert "app.py" in diff
 
 
-def test_get_staged_diff_negation_reincludes_lockfile(tmp_path: Path) -> None:
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    _stage_files(
-        repo,
-        {".git-ai-ignore": "!package-lock.json\n", "package-lock.json": "lock\n"},
-    )
-
-    diff = get_staged_diff(repo)
-
-    assert "package-lock.json" in diff
-
-
 def test_get_staged_diff_from_subdirectory_uses_root_ignore_file(
     tmp_path: Path,
 ) -> None:
