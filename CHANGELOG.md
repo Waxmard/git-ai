@@ -1,5 +1,17 @@
 # Changelog
 
+## [7.1.0](https://github.com/Waxmard/git-ai/compare/v7.0.0...v7.1.0) (2026-12-07)
+
+
+### Features
+
+* suggest a short branch name in git-ai pr ([#181](https://github.com/Waxmard/git-ai/issues/181)) ([03ac7bc](https://github.com/Waxmard/git-ai/commit/03ac7bc2fcb85e46691a4c1794401ce215d635d1))
+
+
+### Performance Improvements
+
+* make git-ai generate commit and PR text faster ([#183](https://github.com/Waxmard/git-ai/issues/183)) ([a1cbaf0](https://github.com/Waxmard/git-ai/commit/a1cbaf02f90d11d5c16c5eae3cb745977e268841))
+
 ## [7.0.0](https://github.com/Waxmard/git-ai/compare/v6.14.0...v7.0.0) (2026-11-30)
 
 
