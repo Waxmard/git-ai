@@ -8,7 +8,7 @@ setup() {
   mkdir -p "$STUB_BIN"
   CURL_CFG="${TEST_DIR}/cfg.copy"
   export CURL_CFG
-  cat >"${STUB_BIN}/curl" <<'EOF'
+  write_stub "${STUB_BIN}/curl" <<'EOF'
 #!/usr/bin/env bash
 while [[ $# -gt 0 ]]; do
   if [[ "$1" == "-K" ]]; then
@@ -20,7 +20,6 @@ while [[ $# -gt 0 ]]; do
 done
 printf '200'
 EOF
-  chmod +x "${STUB_BIN}/curl"
   PATH="${STUB_BIN}:${PATH}"
   unset GIT_AI_NO_KEY_PROBE
   source "${REPO_ROOT}/lib/ai-common.sh"

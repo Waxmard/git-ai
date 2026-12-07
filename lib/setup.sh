@@ -450,7 +450,7 @@ _setup_choose_provider() {
 # so the full wizard surface is available whether bin/git-ai or a test sources
 # setup.sh.
 # ---------------------------------------------------------------------------
-_SETUP_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+_source_dir _SETUP_DIR
 # shellcheck source=lib/setup-edit.sh
 source "${_SETUP_DIR}/setup-edit.sh"
 # shellcheck source=lib/setup-auth.sh

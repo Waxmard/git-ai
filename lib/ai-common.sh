@@ -6,10 +6,21 @@ die() {
   exit 1
 }
 
+# _source_dir VAR — set VAR to the absolute directory of the file that calls
+# this. Only a symlinked file (make install, an npm bin link) pays for
+# readlink; a plain path costs no subprocess.
+_source_dir() {
+  local __f="${BASH_SOURCE[1]}"
+  [[ -L "$__f" ]] && __f=$(readlink -f "$__f")
+  [[ "$__f" == /* ]] || __f="$PWD/$__f"
+  printf -v "$1" '%s' "${__f%/*}"
+}
+_source_dir _AI_COMMON_DIR
+
 # Directory holding the bundled Python package (prompts, CLIs, data files).
 # Defaults to the repo/symlink layout (sibling of lib/); the pip launcher
 # overrides it via env to point at the installed git_ai package.
-GIT_AI_PKG_DIR="${GIT_AI_PKG_DIR:-$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../python/git_ai}"
+GIT_AI_PKG_DIR="${GIT_AI_PKG_DIR:-${_AI_COMMON_DIR}/../python/git_ai}"
 [[ -d "$GIT_AI_PKG_DIR" ]] || die "GIT_AI_PKG_DIR not found: $GIT_AI_PKG_DIR (use the git-ai console script, not _sh/bin/git-ai directly)"
 
 # python3 backs response formatting and every provider API call, so name a
@@ -168,7 +179,6 @@ push_choice_history() {
 # Submodules — ai-common.sh is the umbrella entry point; sourcing it pulls in
 # the full helper surface. Split out for file size / readability.
 # ---------------------------------------------------------------------------
-_AI_COMMON_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 # shellcheck source=lib/auth.sh
 source "${_AI_COMMON_DIR}/auth.sh"
 # shellcheck source=lib/discovery.sh

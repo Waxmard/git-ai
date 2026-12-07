@@ -14,8 +14,7 @@ setup() {
   STUB="$(mktemp -d)"
   local c
   for c in curl security secret-tool pass kwallet-query gcloud; do
-    printf '#!/bin/sh\nexit 1\n' >"${STUB}/${c}"
-    chmod +x "${STUB}/${c}"
+    printf '#!/bin/sh\nexit 1\n' | write_stub "${STUB}/${c}"
   done
   export PATH="${STUB}:${PATH}"
   local cache="${XDG_CONFIG_HOME}/git-ai/models-cache"

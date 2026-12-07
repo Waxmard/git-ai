@@ -18,7 +18,7 @@ teardown() {
 
 # A `security` stub that returns a fixed secret only for service "test-service".
 write_security_stub() {
-  cat >"${STUB_BIN}/security" <<'EOF'
+  write_stub "${STUB_BIN}/security" <<'EOF'
 #!/usr/bin/env bash
 svc=""
 args=("$@")
@@ -28,7 +28,6 @@ done
 [[ "$svc" == "test-service" ]] && { printf 'secret-from-keychain\n'; exit 0; }
 exit 44
 EOF
-  chmod +x "${STUB_BIN}/security"
 }
 
 @test "resolve_api_key returns the env var when set" {

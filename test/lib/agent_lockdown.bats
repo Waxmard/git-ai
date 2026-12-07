@@ -12,7 +12,7 @@ setup() {
   export LOG="${STUB}/log"
   PATH="${STUB}:$PATH"
   for cli in claude codex agy; do
-    cat >"${STUB}/${cli}" <<'EOF'
+    write_stub "${STUB}/${cli}" <<'EOF'
 #!/bin/sh
 pwd -P >"$LOG"
 printf '[%s]' "$@" >>"$LOG"
@@ -25,7 +25,6 @@ for arg in "$@"; do
 done
 [ "${0##*/}" = codex ] || echo ok
 EOF
-    chmod +x "${STUB}/${cli}"
   done
 }
 

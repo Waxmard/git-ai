@@ -15,7 +15,7 @@ setup() {
   export NPM_GROOT="$TEST_DIR/groot"
   export NPM_GPREFIX="$TEST_DIR/prefix"
   export NPM_RMLOG="$TEST_DIR/rm.log"
-  cat >"$TEST_DIR/bin/npm" <<'EOF'
+  write_stub "$TEST_DIR/bin/npm" <<'EOF'
 #!/usr/bin/env bash
 case "$1 $2" in
   "root -g")   printf '%s\n' "$NPM_GROOT" ;;
@@ -23,7 +23,6 @@ case "$1 $2" in
   "rm -g")     printf 'RM:%s\n' "$3" >>"$NPM_RMLOG" ;;
 esac
 EOF
-  chmod +x "$TEST_DIR/bin/npm"
 }
 
 teardown() {
@@ -71,7 +70,7 @@ teardown() {
 _stub_pyx() {
   local tool="$1"
   export PYX_RMLOG="$TEST_DIR/pyx-rm.log"
-  cat >"$TEST_DIR/bin/$tool" <<EOF
+  write_stub "$TEST_DIR/bin/$tool" <<EOF
 #!/usr/bin/env bash
 case "\$1 \$2" in
   "list --short") printf 'waxmard-git-ai 6.3.0\n' ;;
@@ -79,15 +78,13 @@ case "\$1 \$2" in
   *uninstall*)    printf 'UNINSTALL:%s\n' "\${@: -1}" >>"\$PYX_RMLOG" ;;
 esac
 EOF
-  chmod +x "$TEST_DIR/bin/$tool"
 }
 
 @test "_setup_check_shadow: no-ops when the pyx package is not installed" {
-  cat >"$TEST_DIR/bin/uv" <<'EOF'
+  write_stub "$TEST_DIR/bin/uv" <<'EOF'
 #!/usr/bin/env bash
 :   # `uv tool list` prints nothing → no match
 EOF
-  chmod +x "$TEST_DIR/bin/uv"
   PATH="$TEST_DIR/bin:$PATH" run _setup_check_shadow </dev/null
   assert_success
   assert_output ""

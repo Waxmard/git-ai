@@ -25,13 +25,11 @@ teardown() {
 
 # Write a `curl` stub that prints FIXTURE (ignoring all args) and exits 0.
 stub_curl_ok() {
-  { printf '#!/bin/sh\ncat <<'\''FIXTURE_EOF'\''\n'; cat; printf 'FIXTURE_EOF\n'; } >"${STUB}/curl"
-  chmod +x "${STUB}/curl"
+  { printf '#!/bin/sh\ncat <<'\''FIXTURE_EOF'\''\n'; cat; printf 'FIXTURE_EOF\n'; } | write_stub "${STUB}/curl"
 }
 
 stub_curl_fail() {
-  printf '#!/bin/sh\nexit 22\n' >"${STUB}/curl"
-  chmod +x "${STUB}/curl"
+  printf '#!/bin/sh\nexit 22\n' | write_stub "${STUB}/curl"
 }
 
 # --- cache behaviour ---
@@ -116,13 +114,12 @@ JSON
 }
 
 @test "_fetch_models_antigravity: takes the id column, drops progress output" {
-  cat >"${STUB}/agy" <<'EOF'
+  write_stub "${STUB}/agy" <<'EOF'
 #!/bin/sh
 echo "Fetching available models..." >&2
 printf 'gemini-3.7-flash-medium\tGemini 3.7 Flash (Medium)\n'
 printf 'claude-sonnet-4-6\tClaude Sonnet 4.6 (Thinking)\n'
 EOF
-  chmod +x "${STUB}/agy"
   run _fetch_models_antigravity
   assert_success
   assert_line --index 0 "gemini-3.7-flash-medium"
@@ -208,8 +205,7 @@ JSON
 @test "_fetch_models_vertex: family filter + text-only, strips path and non-text variants" {
   # gcloud stub: any invocation (token mint + `config get-value project` for the
   # quota project) succeeds.
-  printf '#!/bin/sh\necho fake\n' >"${STUB}/gcloud"
-  chmod +x "${STUB}/gcloud"
+  printf '#!/bin/sh\necho fake\n' | write_stub "${STUB}/gcloud"
   stub_curl_ok <<'JSON'
 {"publisherModels":[
   {"name":"publishers/google/models/gemini-3.5-pro"},

@@ -10,8 +10,12 @@ BATS_JOBS ?= $(shell nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 
 
 # --no-parallelize-within-files: per-test GNU-parallel dispatch costs more than
 # it buys for this suite (measured ~16s vs ~10s wall) — file-level fan-out only.
+# macOS: /usr/bin/git is a launcher that adds ~5 ms to every git call, so link
+# the real binary first on PATH for the run. Without xcrun, PATH is untouched.
 test: $(BATS)
-	@if command -v parallel >/dev/null 2>&1 || command -v rush >/dev/null 2>&1; then \
+	@shim=$$(mktemp -d) && trap 'rm -rf "$$shim"' EXIT && \
+	real=$$(xcrun -f git 2>/dev/null) && ln -s "$$real" "$$shim/git" && PATH="$$shim:$$PATH"; \
+	if command -v parallel >/dev/null 2>&1 || command -v rush >/dev/null 2>&1; then \
 		$(BATS) --jobs $(BATS_JOBS) --no-parallelize-within-files --recursive test/; \
 	else \
 		$(BATS) --recursive test/; \

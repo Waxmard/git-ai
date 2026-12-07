@@ -48,3 +48,22 @@ make_test_repo() {
   cp -R "${tpl}/.git" "${repo}/.git"
   printf '%s' "$repo"
 }
+
+# write_stub PATH   (script on stdin)
+# Install a fake command at PATH. macOS checks every new executable file the
+# first time it runs (~100 ms), so PATH is a symlink to one runner shared by
+# the whole bats run, and the runner sources the script from PATH.body. The
+# script's own shebang is ignored: every stub runs under /bin/bash, and $0 is
+# still PATH.
+write_stub() {
+  local runner="${BATS_RUN_TMPDIR:-${TMPDIR:-/tmp}}/git-ai-stub-runner"
+  if [[ ! -x "$runner" ]]; then
+    local tmp
+    tmp="$(mktemp "${runner}.XXXXXX")"
+    printf '#!/bin/bash\n. "$0.body"\n' >"$tmp"
+    chmod +x "$tmp"
+    mv "$tmp" "$runner"  # same-dir rename: atomic, parallel-safe
+  fi
+  cat >"$1.body"
+  ln -sf "$runner" "$1"
+}

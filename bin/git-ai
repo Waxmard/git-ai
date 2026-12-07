@@ -3,7 +3,10 @@ set -o pipefail
 # git-ai - LLM-powered git workflow tools
 # Usage: git-ai <commit|pr|setup|providers|models|options> [...]
 
-SCRIPT_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+SCRIPT_DIR="${BASH_SOURCE[0]}"
+[[ -L "$SCRIPT_DIR" ]] && SCRIPT_DIR="$(readlink -f "$SCRIPT_DIR")"
+[[ "$SCRIPT_DIR" == */* ]] || SCRIPT_DIR="./$SCRIPT_DIR"
+SCRIPT_DIR="${SCRIPT_DIR%/*}"
 # shellcheck source=lib/ai-common.sh
 source "${SCRIPT_DIR}/../lib/ai-common.sh"
 # shellcheck source=lib/setup.sh

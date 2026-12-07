@@ -16,7 +16,7 @@ teardown() {
 }
 
 write_adc_gcloud_stub() {
-  cat >"${STUB_BIN}/gcloud" <<'EOF'
+  write_stub "${STUB_BIN}/gcloud" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$GCLOUD_LOG"
 if [[ "$1 $2 $3" == "auth application-default print-access-token" ]]; then
@@ -28,11 +28,10 @@ if [[ "$1 $2" == "auth print-access-token" ]]; then
 fi
 exit 1
 EOF
-  chmod +x "${STUB_BIN}/gcloud"
 }
 
 write_old_token_only_gcloud_stub() {
-  cat >"${STUB_BIN}/gcloud" <<'EOF'
+  write_stub "${STUB_BIN}/gcloud" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$GCLOUD_LOG"
 if [[ "$1 $2" == "auth print-access-token" ]]; then
@@ -41,18 +40,16 @@ if [[ "$1 $2" == "auth print-access-token" ]]; then
 fi
 exit 1
 EOF
-  chmod +x "${STUB_BIN}/gcloud"
 }
 
 write_curl_stub() {
-  cat >"${STUB_BIN}/curl" <<'EOF'
+  write_stub "${STUB_BIN}/curl" <<'EOF'
 #!/usr/bin/env bash
 case "$*" in
   *anthropic*) printf '{"content":[{"type":"text","text":"anthropic ok"}]}\n' ;;
   *) printf '{"candidates":[{"content":{"parts":[{"text":"gemini ok"}]}}]}\n' ;;
 esac
 EOF
-  chmod +x "${STUB_BIN}/curl"
 }
 
 @test "_vertex_access_token uses application-default ADC token command" {
@@ -125,13 +122,12 @@ EOF
 }
 
 @test "Vertex API calls surface gcloud's reauth error and the login command" {
-  cat >"${STUB_BIN}/gcloud" <<'EOF'
+  write_stub "${STUB_BIN}/gcloud" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$GCLOUD_LOG"
 echo "ERROR: Reauthentication failed. cannot prompt during non-interactive execution." >&2
 exit 1
 EOF
-  chmod +x "${STUB_BIN}/gcloud"
 
   PATH="${STUB_BIN}:$PATH" run _run_vertex_api gemini "gemini-test" "prompt" "input" "proj" "global" "me@acme.com"
   assert_failure
