@@ -1,5 +1,3 @@
-"""Branch-context helpers: base resolution, churn detection, context assembly."""
-
 from __future__ import annotations
 
 import hashlib
@@ -49,7 +47,6 @@ def get_default_branch(repo_path: str | Path) -> str | None:
 
 
 def _best_base_ref(repo_path: str | Path, name: str) -> str | None:
-    """Resolve a base name to a usable ref, preferring the remote-tracking copy."""
     for ref in (f"origin/{name}", name):
         if git_ref_exists(repo_path, ref):
             return ref
@@ -57,7 +54,6 @@ def _best_base_ref(repo_path: str | Path, name: str) -> str | None:
 
 
 def _candidate_base_names(repo_path: str | Path) -> list[str]:
-    """Ordered, de-duped base candidates: default branch first, then conventions."""
     names: list[str] = []
     default = get_default_branch(repo_path)
     if default:
@@ -71,7 +67,6 @@ def _candidate_base_names(repo_path: str | Path) -> list[str]:
 def _count_range(
     repo_path: str | Path, rng: str, *, no_merges: bool = False
 ) -> int | None:
-    """Count commits in a ``A..B`` range. None on git failure."""
     out = _git_try(
         repo_path, "rev-list", "--count", *(["--no-merges"] if no_merges else []), rng
     )
@@ -88,20 +83,6 @@ def base_warnings(
     base_branch: str,
     current_branch: str | None = None,
 ) -> list[str]:
-    """Advisory warnings about a weird base/HEAD relationship for ``git-ai pr``.
-
-    All are best-effort and non-fatal — each is suppressed on any git failure.
-    Detects the cases that make a PR summary describe work not on this branch:
-
-    1. A local base that lags its ``origin/`` copy (the compared ref), so the
-       reader knows the remote — not the stale local branch — is the baseline.
-    2. No ``origin/<base>`` at all, so the local base may be stale.
-    3. HEAD forked from another branch that sits between the base and HEAD, so
-       the PR diff folds in that branch's commits unless ``--base`` is narrowed.
-
-    ``current_branch`` is used as-is when given, avoiding a second
-    ``git rev-parse`` that could race and disagree with the caller.
-    """
     warnings: list[str] = []
     origin_ref = f"origin/{base_branch}"
     has_origin = git_ref_exists(repo_path, origin_ref)
@@ -141,11 +122,6 @@ def base_warnings(
 def _base_name_from_pr_cache(
     git_dir: str | Path | None, branch: str | None, names: list[str]
 ) -> str | None:
-    """Return the most-recent candidate base the user drafted a PR against.
-
-    The PR cache key is ``hash(branch+base)`` and doesn't store the base, so
-    each candidate's cache dir is probed and the newest match wins.
-    """
     if not git_dir or not branch:
         return None
     best: tuple[float, str] | None = None
@@ -161,12 +137,6 @@ def _base_name_from_pr_cache(
 
 
 def _shorten_ref(refname: str) -> str | None:
-    """`refs/heads/x` → `x`, `refs/remotes/origin/x` → `origin/x`, else None.
-
-    Done by hand rather than with ``refname:short``, which disambiguates against
-    same-named tags (`refs/heads/release` → `heads/release` when a `release` tag
-    exists) and so stops matching branch names from elsewhere.
-    """
     for prefix in ("refs/heads/", "refs/remotes/"):
         if refname.startswith(prefix):
             return refname.removeprefix(prefix)
@@ -174,11 +144,6 @@ def _shorten_ref(refname: str) -> str | None:
 
 
 def _base_name_rank(ref: str, default_name: str | None) -> int:
-    """Tie-break preference for equally-near bases: lower is preferred.
-
-    Favours the remote's default branch, then conventional names, and the
-    remote-tracking copy over an identical local branch.
-    """
     name = ref.removeprefix("origin/")
     is_remote = ref.startswith("origin/")
     if default_name and name == default_name:
@@ -237,7 +202,6 @@ def _branch_ahead_behind(
 
 
 def _forked_at(repo_path: str | Path, refname: str, fork_sha: str) -> bool:
-    """Whether ``fork_sha`` is a merge-base of HEAD and ``refname``."""
     out = _git_try(repo_path, "merge-base", "--all", "HEAD", refname)
     return out is not None and fork_sha in out.split()
 
@@ -245,18 +209,6 @@ def _forked_at(repo_path: str | Path, refname: str, fork_sha: str) -> bool:
 def _nearest_fork_parent(
     repo_path: str | Path, current_branch: str | None
 ) -> str | None:
-    """Return the branch HEAD most likely forked from, or None.
-
-    Picks the branch(es) containing HEAD's first-parent fork point — the
-    nearest first-parent commit shared with any other branch — breaking ties
-    by fewest ref-only commits, then name-rank. Name-agnostic, so it finds
-    ``release/*``, ``staging``, or a stacked parent branch, not just
-    ``main``/``master``/``dev``. Branches that already contain all of HEAD are
-    skipped, and a side branch merged into HEAD — even one that has moved on
-    since — loses to any candidate it merely sits beside. The default and
-    conventional primary branches are exempt from that check, since syncing
-    one into HEAD moves its merge-base past the fork point.
-    """
     default_name = get_default_branch(repo_path)
     rows = _branch_ahead_behind(repo_path, current_branch)
     if rows is None:
@@ -347,17 +299,6 @@ _HUNK_HEADER_RE = re.compile(r"^@@ -[0-9,]+ \+[0-9,]+ @@")
 
 
 def _normalize_diff_position(diff: str) -> str:
-    """Erase a diff's line numbers and blob ids, keeping its text verbatim.
-
-    Both move when a branch is rebased onto a newer base even though the change
-    itself is identical. Everything else is kept byte-for-byte — including the
-    whitespace inside ``+``/``-`` lines, which ``git patch-id`` discards and an
-    indentation-only edit depends on, and the hunk header's trailing section
-    heading, which names the enclosing function and so distinguishes the same
-    edit made in two identically-shaped places. Erasing the line numbers still
-    erases some of where a change sits, which is why the diff is taken with
-    context lines: they pin the position without pinning the numbers.
-    """
     out = []
     for line in diff.split("\n"):
         if _INDEX_LINE_RE.match(line):
@@ -427,11 +368,6 @@ def get_branch_commit_subjects(
 def _commit_preimage_ranges(
     repo_path: str | Path, commit: str
 ) -> list[tuple[str, int, int]] | None:
-    """Return ``(pre_image_path, start, count)`` for lines a commit edits/deletes.
-
-    Pure additions (old hunk count 0) are skipped — they introduce code rather
-    than refine existing code. Returns None on a git failure.
-    """
     try:
         diff = _git(repo_path, "show", "--no-color", "-M", "-U0", "--format=", commit)
     except RuntimeError:
@@ -456,8 +392,6 @@ def _commit_preimage_ranges(
 def _blame_introducers(
     repo_path: str | Path, rev: str, file: str, start: int, count: int
 ) -> set[str] | None:
-    """Return the SHAs that introduced lines ``start..start+count-1`` of ``file``
-    at ``rev``. Returns None when blame fails (e.g. file absent at ``rev``)."""
     end = start + count - 1
     out = _git_try(
         repo_path, "blame", "--porcelain", "-l", f"-L{start},{end}", rev, "--", file

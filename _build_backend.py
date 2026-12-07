@@ -1,11 +1,3 @@
-"""In-tree PEP 517 build backend.
-
-The canonical Bash CLI (``bin/git-ai`` + ``lib/*.sh``) lives at the repo root,
-shared with the npm package and ``make install``, but the wheel needs it under
-the Python package. This copies it into ``python/git_ai/_sh/`` before each
-build so it can't drift. Everything else delegates to setuptools.
-"""
-
 from __future__ import annotations
 
 import shutil

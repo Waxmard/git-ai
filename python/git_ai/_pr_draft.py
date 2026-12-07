@@ -1,5 +1,3 @@
-"""Draft a conventional-commit changelog body from a GITAI_COMMIT-prefixed log."""
-
 from __future__ import annotations
 
 import re
@@ -38,13 +36,6 @@ def _parse_commits(log: str) -> list[tuple[str, str, str, list[str]]]:
 
 
 def draft_body(log: str, churn_subjects: set[str] | None = None) -> str:
-    """Draft a grouped changelog body.
-
-    When ``churn_subjects`` is supplied, any commit whose subject matches is
-    pulled out of its type section and listed under a trailing
-    ``### Intra-branch refinements`` block, signalling the model to fold its net
-    effect into the section it refines instead of emitting a standalone section.
-    """
     commits = _parse_commits(log)
     churn = churn_subjects or set()
 

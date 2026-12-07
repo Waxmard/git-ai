@@ -1,5 +1,3 @@
-"""Tests for PR prompt selection and input assembly."""
-
 from __future__ import annotations
 
 from typing import cast
@@ -11,7 +9,6 @@ _DIFF = "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -0,0 +1 @@\n+x\n"
 
 
 def _log(*commits: str) -> str:
-    """Build a GITAI_COMMIT-prefixed log from raw 'subject\\nbody' strings."""
     return "".join(f"GITAI_COMMIT {c}\n" for c in commits)
 
 
@@ -48,7 +45,6 @@ def test_single_commit_with_existing_pr_uses_update_prompt() -> None:
 
 
 def test_update_defaults_to_incremental_scope() -> None:
-    """The unsafe declaration is the one that must be opted into explicitly."""
     conventional, _ = build_mr_prompt_input(
         diff=_DIFF, commit_log=_log("feat: a"), existing_pr="# Old"
     )
@@ -104,7 +100,6 @@ def test_diff_stat_allows_omitted_diff() -> None:
 
 
 def test_absent_commit_log_omits_the_tag_entirely() -> None:
-    """A blank <commit_log> asserts "no commits"; absence just says nothing."""
     _, user_input = build_mr_prompt_input(diff=_DIFF, existing_pr="# Old")
     assert "<commit_log>" not in user_input
     assert "<changed_files>" in user_input

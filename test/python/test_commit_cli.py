@@ -1,10 +1,3 @@
-"""Tests for the `_commit_cli.py format` / `_pr_repo_cli.py format` bridges.
-
-These replace the deleted bash mirrors — the shell now pipes raw provider
-output through these subcommands, so their stdout/exit contract is what
-`bin/git-ai` depends on.
-"""
-
 from __future__ import annotations
 
 import io
@@ -92,7 +85,6 @@ def test_format_leaves_the_note_empty_when_nothing_changed(
 def test_format_prints_nothing_for_an_empty_response(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The shell reports this, so it can name the provider that produced it."""
     out, _ = _run_format(monkeypatch, capsys, "   \n\n  ")
     assert out == ""
 

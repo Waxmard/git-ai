@@ -1,5 +1,3 @@
-"""Tests for enforce_subject_limit — mirrors test/lib/enforce_subject_limit.bats."""
-
 from git_ai import SUBJECT_LIMIT, enforce_subject_limit
 
 

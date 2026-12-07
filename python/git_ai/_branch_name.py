@@ -1,5 +1,3 @@
-"""Branch-name sanitization and fallback derivation from PR titles."""
-
 from __future__ import annotations
 
 import re
@@ -11,7 +9,6 @@ _CONVENTIONAL_TITLE_RE = re.compile(r"^([a-zA-Z]+)(?:\([^)]*\))?!?:\s*(.+)$")
 
 
 def sanitize_branch_name(raw: str) -> str:
-    """Normalize a candidate branch name and enforce a word-boundary length cap."""
     line = next((part.strip() for part in raw.splitlines() if part.strip()), "")
     line = line.strip("`\"' \t").lower()
     if not line:
@@ -50,7 +47,6 @@ def sanitize_branch_name(raw: str) -> str:
 
 
 def derive_branch_name(title: str) -> str:
-    """Derive a sanitized branch name from a PR title."""
     line = next((part.strip() for part in title.splitlines() if part.strip()), "")
     line = line.strip("` \t")
     if not line:

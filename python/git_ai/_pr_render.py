@@ -1,9 +1,3 @@
-"""Render PR-update output for ``git-ai pr``.
-
-Runs standalone (invoked by bin/git-ai as a script) or importable as
-``git_ai._pr_render.render_pr_diff`` / ``summarize_pr_changes``.
-"""
-
 from __future__ import annotations
 
 import difflib
@@ -81,14 +75,6 @@ _HEADING_RE = re.compile(r"#{2,3} +\S")
 
 
 def _parse_sections(text: str) -> dict[str, list[str]]:
-    """Group non-blank lines by markdown heading, order preserved.
-
-    ``##`` and ``###`` both count, and depth is dropped from the key: current
-    bodies head their sections with ``##``, cached ones from before that prompt
-    change with ``###``, and a regeneration compares the two.
-
-    Lines before the first heading (title, preamble) land in ``_INTRO``.
-    """
     sections: dict[str, list[str]] = {_INTRO: []}
     current = _INTRO
     for raw in text.splitlines():
@@ -142,7 +128,6 @@ def summarize_pr_changes(existing: str, updated: str) -> str:
 
 
 def _is_interactive() -> bool:
-    """Honor ``GIT_AI_FORCE_INTERACTIVE`` (test hook); otherwise check isatty()."""
     forced = os.environ.get("GIT_AI_FORCE_INTERACTIVE")
     if forced == "1":
         return True

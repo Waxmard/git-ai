@@ -1,5 +1,3 @@
-"""Git helper utilities for git-ai."""
-
 from __future__ import annotations
 
 import re
@@ -36,7 +34,6 @@ def _git(repo_path: str | Path, *args: str) -> str:
 
 
 def _git_try(repo_path: str | Path, *args: str, errors: str = "replace") -> str | None:
-    """Run git, returning stdout on success and None on any failure."""
     result = subprocess.run(
         ["git", *args],
         cwd=str(repo_path),
@@ -118,7 +115,6 @@ def git_is_ancestor(
 
 
 def git_merge_base(repo_path: str | Path, ref_a: str, ref_b: str) -> str | None:
-    """Return the merge-base SHA of two refs, or None when they share no history."""
     out = _git_try(repo_path, "merge-base", ref_a, ref_b)
     return (out or "").strip() or None
 
@@ -132,7 +128,6 @@ def _resolve_exclude_patterns(
     repo_path: str | Path,
     exclude_patterns: list[str] | tuple[str, ...] | None,
 ) -> list[str] | tuple[str, ...]:
-    """Auto-load ``.git-ai-ignore`` + lockfile defaults when patterns is None."""
     if exclude_patterns is not None:
         return exclude_patterns
     return load_ignore_patterns(get_repo_root(repo_path))
@@ -211,7 +206,6 @@ def get_staged_diff_context(repo_path: str | Path) -> tuple[str, str]:
 
 
 def _last_tag_distance(repo_path: str | Path) -> tuple[str, str] | None:
-    """Return (last tag, commits since it), or None when no tag is reachable."""
     described = _git_try(repo_path, "describe", "--tags", "--abbrev=0")
     last_tag = (described or "").strip()
     if not last_tag:
@@ -328,7 +322,6 @@ def get_diff_context(
 
 
 def count_conventional_commits(log: str) -> tuple[int, int]:
-    """Return (conventional_count, total_count) from a GITAI_COMMIT-prefixed log."""
     conventional = 0
     total = 0
     for line in log.splitlines():
@@ -430,10 +423,6 @@ def derive_diff_stat(diff: str) -> str:
 
 
 def largest_diff_files(diff: str, n: int = 5) -> list[tuple[str, int, int]]:
-    """Top-``n`` ``(path, insertions, deletions)`` by churn, descending.
-
-    Feeds the "Largest staged files" hint when a diff exceeds the size guard.
-    """
     files = [(p, i, d) for p, i, d, _ in _diff_file_counts(diff)]
     files.sort(key=lambda entry: entry[1] + entry[2], reverse=True)
     return files[:n]
