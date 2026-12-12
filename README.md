@@ -1,6 +1,6 @@
 # git-ai
 
-LLM-powered git workflow tools. Generate Conventional Commits messages and PR descriptions from your staged changes and branch — in the CLI, Lazygit, or any git environment.
+Git workflow tools, mostly LLM-powered. Generate Conventional Commits messages and PR descriptions from your staged changes and branch — in the CLI, Lazygit, or any git environment. Also includes [`pull-all`](#pull-all), which updates every repo under a directory and uses no LLM.
 
 ## Install
 

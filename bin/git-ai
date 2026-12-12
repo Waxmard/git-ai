@@ -1,6 +1,6 @@
 #!/bin/bash
 set -o pipefail
-# git-ai - LLM-powered git workflow tools
+# git-ai - git workflow tools, mostly LLM-powered
 # Usage: git-ai <commit|pr|setup|providers|models|options|pull-all> [...]
 
 SCRIPT_DIR="${BASH_SOURCE[0]}"
