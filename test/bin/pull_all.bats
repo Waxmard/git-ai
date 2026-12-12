@@ -81,3 +81,35 @@ pull_all() { cmd_pull_all | sed $'s/\x1b\\[[0-9;]*m//g'; }
   run pull_all </dev/null
   refute_output --partial "e-ahead"
 }
+
+@test "pull-all: skips dirty repos and lists them" {
+  echo x >e-ahead/untracked
+  run pull_all </dev/null
+  assert_line "e-ahead (br-e-ahead) — dirty, skipped"
+  assert_line "    e-ahead (br-e-ahead)"
+}
+
+@test "pull-all: git-ai.pullCmd replaces the fast-forward" {
+  git -C e-ahead config git-ai.pullCmd 'touch ran'
+  run pull_all </dev/null
+  assert_line "e-ahead (br-e-ahead) — up to date"
+  [ -f e-ahead/ran ]
+}
+
+@test "pull-all: a branch with no upstream is local, whatever the remote is called" {
+  git clone -q -o up origin.git g-up
+  git -C g-up checkout -q -b wip
+  git init -q -b main k-main
+  git -C k-main commit -q --allow-empty -m k
+  git -C k-main remote add origin ../origin.git
+  run pull_all </dev/null
+  assert_line "g-up (wip) — local only, not pulled"
+  assert_line "k-main (main) — local only, not pulled"
+  refute_output --partial "Failed"
+}
+
+@test "pull-all: rejects a non-numeric depth" {
+  run cmd_pull_all abc
+  assert_failure
+  assert_output --partial "usage: git-ai pull-all [depth]"
+}

@@ -11,7 +11,7 @@ Python backs response formatting, model discovery, and every provider API call. 
 ## Commands
 
 ```bash
-make install        # Symlink tools to ~/.local/bin and ~/.local/lib (edits are live)
+make install        # Symlink tools into ~/.local (edits are live)
 make hooks          # Install git hooks via lefthook (also run by make install)
 make lint           # shellcheck all scripts
 make test           # BATS unit tests
@@ -35,7 +35,7 @@ git-ai pr codex --base main [--fresh]
 
 | Path | Owns |
 |---|---|
-| `bin/git-ai` | Single entry point. Dispatches `commit`, `pr`/`mr`, `setup`, `providers`, `models`, `options`; holds the `cmd_*` command logic. |
+| `bin/git-ai` | Single entry point. Dispatches `commit`, `pr`/`mr`, `pull-all`, `setup`, `providers`, `models`, `options`; holds the `cmd_*` command logic. |
 | `lib/ai-common.sh` | Umbrella: core helpers (`die`, `_trim`, `require_python`, diff/ignore helpers, choice-state persistence) plus `source`s `lib/{auth,discovery,config,provider}.sh`. |
 | `lib/setup*.sh` | The `git-ai setup` wizard. `setup.sh` is an umbrella over `setup-edit`/`-auth`/`-vertex`/`-shadow`. |
 | `python/git_ai/` | Prompt assembly, response parsing/formatting, `.git/pr-cache`, `.git-ai-ignore`. Also ships the pip-installable console scripts. |

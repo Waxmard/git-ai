@@ -456,8 +456,8 @@ _pull_all_default_branch() {
 _pull_all_state() {
   local repo="$1" br="$2" def="$3"
   if [[ -z "$br" ]]; then echo detached
-  elif [[ -z "$def" || "$br" == "$def" ]]; then echo current
   elif ! git -C "$repo" config "branch.${br}.merge" >/dev/null; then echo local
+  elif [[ -z "$def" || "$br" == "$def" ]]; then echo current
   elif git -C "$repo" rev-parse --verify --quiet "${br}@{upstream}" >/dev/null 2>&1; then echo tracked
   else echo gone
   fi
@@ -478,14 +478,15 @@ _pull_all_fail() {
 
 # _pull_all_update REPO CMD: run CMD, or fast-forward to the upstream, and print the result.
 _pull_all_update() {
-  local repo="$1" cmd="$2" old new out
+  local repo="$1" cmd="$2" old new out n
   old=$(git -C "$repo" rev-parse HEAD)
   if out=$( { if [[ -n "$cmd" ]]; then cd "$repo" && eval "$cmd"; else git -C "$repo" merge --ff-only -q '@{upstream}'; fi; } 2>&1 ); then
     new=$(git -C "$repo" rev-parse HEAD)
     if [[ "$old" == "$new" ]]; then
       echo "— up to date"
     else
-      echo "— +$(git -C "$repo" rev-list --count "$old..$new") commits"
+      n=$(git -C "$repo" rev-list --count "$old..$new")
+      echo "— +$n commit$([[ $n == 1 ]] || echo s)"
     fi
   else
     _pull_all_fail FAILED "$out"
@@ -533,7 +534,7 @@ cmd_pull_all() {
       esac
     fi
     switch=no
-    if [[ "$state" != current && -n "$def" ]]; then
+    if [[ -n "$def" && "$br" != "$def" ]]; then
       base="$def"
       git -C "$repo" rev-parse --verify --quiet "origin/${def}^{commit}" >/dev/null && base="origin/$def"
       if ! _pull_all_merged "$repo" "$base"; then

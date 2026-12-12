@@ -148,7 +148,8 @@ git-ai pull-all [depth]   # depth defaults to 4
 ```
 
 - Fetches (with `--prune`) and fast-forwards each clean repo; repos with uncommitted changes are skipped and listed at the end, as are failures
-- A branch that was never pushed is left alone and is not a failure
+- A branch that was never pushed is left alone and is not a failure; if it has no work of its own, you are asked whether to switch to the default branch
+- Detecting squash merges needs git 2.38 or later; older git treats those branches as unmerged
 - A branch with work not yet in the default branch is updated and left checked out
 - A branch whose work is already in the default branch (squash merges included) is switched to the default branch, which is then updated; you are asked whether to delete the local branch
 - A branch whose remote was deleted without being merged asks before switching
