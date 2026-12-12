@@ -139,6 +139,22 @@ git-ai options [commit|pr]
 - Most-recent picks (from `.git/{tool}-choice-history`) float to the top; remaining combos follow in default order
 - `git-ai commit <provider:model>` and `git-ai pr <provider:model>` accept the emitted value directly
 
+### pull-all
+
+Update every git repo under the current directory. Uses no LLM.
+
+```bash
+git-ai pull-all [depth]   # depth defaults to 4
+```
+
+- Fetches (with `--prune`) and fast-forwards each clean repo; repos with uncommitted changes are skipped and listed at the end, as are failures
+- A branch that was never pushed is left alone and is not a failure
+- A branch with work not yet in the default branch is updated and left checked out
+- A branch whose work is already in the default branch (squash merges included) is switched to the default branch, which is then updated; you are asked whether to delete the local branch
+- A branch whose remote was deleted without being merged asks before switching
+- Questions take `y`, `N`, `a` (yes to all), or `q` (no to all)
+- Per-repo settings: `git config git-ai.pullIgnore true` skips a repo, `git-ai.pullBranch <name>` overrides the default branch, `git-ai.pullCmd '<command>'` runs that command instead of the fast-forward
+
 ### providers / models
 
 List available auth methods and models, ordered by last-used. Kept for scripting and as a fallback when `options` isn't a fit.
