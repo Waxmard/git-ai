@@ -1,6 +1,6 @@
 # Contributing to git-ai
 
-Thanks for helping improve git-ai. This guide covers local setup, the dev loop, and how changes get reviewed and released. For the full architecture and module map, see [`AGENTS.md`](AGENTS.md).
+Thanks for helping improve git-ai. This guide covers local setup, the dev loop, and how changes get reviewed and released. For the architecture and module map, see the agent guides: [`lib/AGENTS.md`](lib/AGENTS.md) (Bash internals), [`python/AGENTS.md`](python/AGENTS.md) (package internals) and [`test/AGENTS.md`](test/AGENTS.md) (suites and gaps).
 
 ## Prerequisites
 
@@ -30,14 +30,8 @@ make py-format      # ruff --fix + ruff format (python/ + test/python)
 make py-type-check  # mypy python/git_ai test/python
 make py-test        # uv run pytest
 
-# Validation (matches CI)
-bash -n bin/git-ai bin/aigit lib/ai-common.sh   # Syntax check
-shellcheck -x lib/*.sh && shellcheck -x bin/*   # Lint
-npm test                                         # BATS tests
-uv run pytest                                    # Python tests
-
 # Smoke tests (require a real provider CLI or API key)
-git-ai commit gemini          # After git add, generates commit message
+git-ai commit gemini-api      # After git add, generates commit message
 git-ai pr codex --base main   # Generates PR title/body against base branch
 git-ai pr codex --fresh       # Bypass per-branch PR cache
 ```
@@ -46,18 +40,18 @@ git-ai pr codex --fresh       # Bypass per-branch PR cache
 
 - **`bin/git-ai`** — the CLI entry point; all command logic lives here as shell functions.
 - **`bin/aigit`** — thin alias that execs `git-ai`.
-- **`lib/ai-common.sh`** — shared shell helpers (provider dispatch, auth resolution, fence stripping).
-- **`python/git_ai/`** — the provider-agnostic `waxmard-git-ai` Python package (prompt assembly, git helpers, PR cache). Zero LLM SDK dependencies. It also ships the pip-installable `git-ai` CLI: `_launcher.py` execs the bundled Bash, and the in-tree build backend (`_build_backend.py`) copies `bin/` + `lib/` into `git_ai/_sh/` at build time (so don't hand-edit `_sh/` — it's generated). See [`AGENTS.md`](AGENTS.md) for the full packaging flow.
+- **`lib/ai-common.sh`** — shared shell helpers: core helpers, plus the auth/discovery/config/provider split.
+- **`python/git_ai/`** — the provider-agnostic `waxmard-git-ai` Python package (prompt assembly, git helpers, PR cache). Zero LLM SDK dependencies. It also ships the pip-installable `git-ai` CLI: `_launcher.py` execs the bundled Bash, and the in-tree build backend (`_build_backend.py`) copies `bin/` + `lib/` into `git_ai/_sh/` at build time (so don't hand-edit `_sh/` — it's generated). See [`python/AGENTS.md`](python/AGENTS.md) for the full packaging flow.
 - **`AGENTS.md`** — the agent guide at each level (root, `lib/`, `python/`, `test/`).
 - **`test/bin/`, `test/lib/`** — BATS tests. **`test/python/`** — pytest.
 
-See [`AGENTS.md`](AGENTS.md) for the full architecture, the setup-wizard internals, PR caching, and the branch-aware commit-prefix logic.
+See [`lib/AGENTS.md`](lib/AGENTS.md) for the setup-wizard internals and [`python/AGENTS.md`](python/AGENTS.md) for PR caching and the branch-aware commit-prefix logic.
 
 ## Making a change
 
 1. **Branch off `dev`** (the default branch). PRs target `dev`; `main` is release-only.
 2. **Write code that matches the surrounding style** — `#!/bin/bash`, POSIX-leaning Bash, two-space indent, `snake_case` functions, `UPPERCASE` constants, fail-fast (`die`, `set -o pipefail`). Python is ruff-formatted with strict mypy.
-3. **Add tests.** New shell helpers get a `.bats` file in `test/bin/` or `test/lib/`; new Python gets a `test_*.py` in `test/python/`. Functions that need a live provider or real LLM call are intentionally left uncovered — see the Test Coverage section in `AGENTS.md`.
+3. **Add tests.** New shell helpers get a `.bats` file in `test/bin/` or `test/lib/`; new Python gets a `test_*.py` in `test/python/`. Functions that need a live provider or real LLM call are intentionally left uncovered — see [`test/AGENTS.md`](test/AGENTS.md#intentionally-not-covered).
 4. **Update docs if behavior changed** — `README.md` for user-facing behavior, the relevant `AGENTS.md` for internals.
 5. **Run the full local gate** (mirrors CI):
 
@@ -76,7 +70,7 @@ See [`AGENTS.md`](AGENTS.md) for the full architecture, the setup-wizard interna
 
 - **Conventional Commits are required** (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `perf:`, `test:`, …). Releases are automated by release-please, which derives the version and changelog from commit types — a non-conforming message breaks the release.
 - Open PRs against `dev`, not `main`. Keep each PR focused; a green CI run is expected before review.
-- CI runs three workflows on every push and PR: shellcheck + BATS (`test.yml`), ruff + mypy + pytest (`python.yml`), and a security scan (semgrep + trivy). A prompts workflow blocks stale generated prompts.
+- CI runs on every push and PR: BATS and the npm-pack smoke (`test.yml`), ShellCheck (`shellcheck.yml`), ruff + mypy + pytest + wheel smoke (`python.yml`), generated-prompt freshness (`prompts.yml`), the line cap and doc budgets (`line-limit.yml`), and a security scan (semgrep + trivy, `security.yml`).
 
 ## Releases
 

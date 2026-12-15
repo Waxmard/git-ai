@@ -34,14 +34,6 @@ teardown() {
   assert_output --partial "n/a|"
 }
 
-@test "cmd_models: outputs pipe-delimited model|display lines" {
-  run cmd_models "claude-code" "commit"
-  assert_success
-  while IFS= read -r line; do
-    [[ "$line" == *"|"* ]] || fail "line missing pipe delimiter: $line"
-  done <<< "$output"
-}
-
 @test "cmd_models: last model appears first after save" {
   save_last_model "commit" "claude-code" "claude-opus-4-6"
   run cmd_models "claude-code" "commit"

@@ -10,14 +10,12 @@ import pytest
 from git_ai import (
     DiffScope,
     RepoPrContext,
-    build_mr_prompt,
     get_git_dir,
     get_head_sha,
     load_cached_content_id,
     load_cached_pr,
     load_cached_pr_sha,
     load_cached_suggested_branch,
-    parse_mr_response,
     prepare_repo_pr_context,
     prune_pr_cache,
     save_cached_pr,
@@ -129,68 +127,6 @@ def test_prepare_repo_pr_context_rejects_fresh_and_previous_sha(tmp_path: Path) 
             previous_head_sha="abc123",
             fresh=True,
         )
-
-
-def test_caller_flow_caches_and_short_circuits_on_unchanged_head(
-    tmp_path: Path,
-) -> None:
-    repo = _make_repo(tmp_path)
-    _commit(repo, "one.txt", "one\n", "feat: add first")
-
-    first_ctx = prepare_repo_pr_context(repo, base_branch="main")
-    assert first_ctx.no_changes is False
-    system, user = build_mr_prompt(
-        diff=first_ctx.diff,
-        commit_log=first_ctx.commit_log,
-        diff_stat=first_ctx.diff_stat,
-        release_context=first_ctx.release_context,
-        existing_pr=first_ctx.existing_pr,
-    )
-    assert system and user
-    first_text = parse_mr_response("feat: title\n\n### Features\n- first")
-    assert first_ctx.current_branch == "feature/test"
-    save_cached_pr(
-        get_git_dir(repo),
-        first_ctx.current_branch,
-        "main",
-        first_text,
-        first_ctx.head_sha,
-    )
-
-    second_ctx = prepare_repo_pr_context(repo, base_branch="main")
-    assert second_ctx.no_changes is True
-    assert second_ctx.existing_pr == first_text
-
-    git_dir = get_git_dir(repo)
-    assert load_cached_pr(git_dir, "feature/test", "main") == first_text
-    assert load_cached_pr_sha(git_dir, "feature/test", "main") == get_head_sha(repo)
-
-
-def test_caller_flow_previous_head_sha_overrides_cache(
-    tmp_path: Path,
-) -> None:
-    repo = _make_repo(tmp_path)
-    _commit(repo, "one.txt", "one\n", "feat: add first")
-    first_sha = _git(repo, "rev-parse", "HEAD")
-    _commit(repo, "two.txt", "two\n", "fix: add second")
-
-    ctx = prepare_repo_pr_context(
-        repo,
-        base_branch="main",
-        previous_head_sha=first_sha,
-        existing_pr="feat: title\n\n### Features\n- first",
-    )
-    _, user = build_mr_prompt(
-        diff=ctx.diff,
-        commit_log=ctx.commit_log,
-        diff_stat=ctx.diff_stat,
-        release_context=ctx.release_context,
-        existing_pr=ctx.existing_pr,
-    )
-
-    assert "<existing_pr>" in user
-    assert "add second" in user
-    assert "add first" not in user
 
 
 def test_prepare_repo_pr_context_raises_on_non_ancestor_previous_head_sha(

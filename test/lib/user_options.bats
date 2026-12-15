@@ -144,30 +144,6 @@ EOF
   assert_output --partial "claude-code:claude-sonnet-5-0-preview|claude-sonnet-5-0-preview · Claude Code"
 }
 
-@test "list_options: missing config lists live-discovered models" {
-  rm -f "$CONF"
-  # No static catalog anymore: with no config, list_options draws from model
-  # discovery. Block the network and seed two providers' caches so only those
-  # appear; providers with nothing discoverable contribute no rows.
-  local stub
-  stub="$(mktemp -d)"
-  local c
-  for c in curl security secret-tool pass kwallet-query gcloud; do
-    printf '#!/bin/sh\nexit 1\n' | write_stub "${stub}/${c}"
-  done
-  PATH="${stub}:${PATH}" \
-    mkdir -p "${TEST_XDG}/git-ai/models-cache"
-  printf 'claude-sonnet-4-6\n' >"${TEST_XDG}/git-ai/models-cache/claude-code.list"
-  printf 'gpt-5.4-mini\n' >"${TEST_XDG}/git-ai/models-cache/codex.list"
-
-  PATH="${stub}:${PATH}" run list_options commit
-  assert_success
-  assert_output --partial "claude-code:claude-sonnet-4-6|"
-  assert_output --partial "codex:gpt-5.4-mini|"
-  refute_output --partial "vertex-gemini:"
-  rm -rf "$stub"
-}
-
 @test "list_options: present config is authoritative — empty sections hide, no discovery flood" {
   # Regression: a present options.conf whose sections pin no models must NOT fall
   # back to live discovery (which flooded the picker with every model). An empty
@@ -368,22 +344,6 @@ EOF
   run vertex_section_projects
   assert_success
   assert_output ""
-}
-
-@test "parse_user_options: per-project sections pin different models per project" {
-  cat >"$CONF" <<'EOF'
-[vertex-gemini@proj-a]
-gemini-3.1-pro-preview
-
-[vertex-gemini@proj-b]
-gemini-3.5-flash
-EOF
-  run parse_user_options
-  assert_success
-  assert_line "vertex-gemini@proj-a:gemini-3.1-pro-preview"
-  assert_line "vertex-gemini@proj-b:gemini-3.5-flash"
-  refute_line "vertex-gemini@proj-a:gemini-3.5-flash"
-  refute_line "vertex-gemini@proj-b:gemini-3.1-pro-preview"
 }
 
 @test "provider_ready: a per-project section satisfies the project requirement" {

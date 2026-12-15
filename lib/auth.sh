@@ -7,10 +7,8 @@
 # path seeds the per-repo default from the FIRST ready provider in this order,
 # so a stray key must never outrank a deliberate install. `vertex` is the one
 # user-facing Vertex AI entry and stands for vertex-gemini and vertex-anthropic.
-# Disabling a provider moves it to GIT_AI_DISABLED_PROVIDERS with a reason arm
-# in die_if_provider_disabled; nothing else lists providers.
-GIT_AI_PROVIDERS=(claude-code codex vertex gemini-api anthropic-api openai-api)
-GIT_AI_DISABLED_PROVIDERS=(antigravity)
+# Nothing else lists providers.
+GIT_AI_PROVIDERS=(claude-code codex antigravity vertex gemini-api anthropic-api openai-api)
 
 # resolve_api_key SERVICE ENVVAR
 # Resolve a provider API key, first hit wins: the named env var, then the OS
@@ -323,27 +321,6 @@ provider_is_valid() {
     [[ $p == "$1" ]] && return 0
   done
   return 1
-}
-
-# provider_is_disabled PROVIDER
-# True when PROVIDER is listed in GIT_AI_DISABLED_PROVIDERS.
-provider_is_disabled() {
-  local p
-  for p in "${GIT_AI_DISABLED_PROVIDERS[@]}"; do
-    [[ $p == "$1" ]] && return 0
-  done
-  return 1
-}
-
-# die_if_provider_disabled PROVIDER
-# Dies with the reason when PROVIDER ships switched off. antigravity: Google's
-# FAQ bars third-party applications from running agy on consumer plans.
-die_if_provider_disabled() {
-  provider_is_disabled "$1" || return 0
-  case $1 in
-    antigravity)
-      die "antigravity is disabled: Google's terms do not let a third-party application run the Antigravity CLI on a consumer plan (https://antigravity.google/docs/faq). Use gemini-api or vertex-gemini instead." ;;
-  esac
 }
 
 # provider_key_meta PROVIDER

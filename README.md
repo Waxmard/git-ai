@@ -1,6 +1,6 @@
 # git-ai
 
-LLM-powered git workflow tools. Generate Conventional Commits messages and PR descriptions from your staged changes and branch — in the CLI, Lazygit, or any git environment.
+Git workflow tools, mostly LLM-powered. Generate Conventional Commits messages and PR descriptions from your staged changes and branch — in the CLI, Lazygit, or any git environment. Also includes [`pull-all`](#pull-all), which updates every repo under a directory and uses no LLM.
 
 ## Install
 
@@ -56,6 +56,7 @@ git-ai needs at least one of these. `gemini-api` and the two Vertex methods are 
 | Auth Method | Runtime | Credentials |
 |-------------|---------|-------------|
 | `gemini-api` | `curl` + `python3` | `GEMINI_API_KEY` or system keychain |
+| `antigravity` | [Antigravity CLI](https://antigravity.google) (`agy`) | Antigravity CLI session |
 | `vertex-gemini` | `curl` + `python3` + `gcloud` | Google ADC / Vertex credentials |
 | `vertex-anthropic` | `curl` + `python3` + `gcloud` | Google ADC / Vertex credentials |
 | `claude-code` | [Claude Code CLI](https://claude.ai/code) | Claude Code CLI session |
@@ -64,6 +65,8 @@ git-ai needs at least one of these. `gemini-api` and the two Vertex methods are 
 | `openai-api` | `curl` + `python3` | `OPENAI_API_KEY` |
 
 `curl` and `python3` are standard on macOS and most Linux systems.
+
+> **`antigravity` runs on the Google account you sign into `agy` with**, not an API key — run `agy` once interactively so the login is cached, since a headless run cannot authenticate on its own. Its model ids pin reasoning effort in the id itself (`gemini-3.7-flash-medium`), and `agy models` is where git-ai discovers them.
 
 > **Vertex AI support covers only the Gemini (`vertex-gemini`) and Anthropic (`vertex-anthropic`) model families.** Other Vertex publishers (Meta Llama, Mistral, etc.) are not yet supported. To pin a GCP account or run multiple projects, see [Pinning a GCP account (Vertex)](#pinning-a-gcp-account-vertex).
 
@@ -138,6 +141,23 @@ git-ai options [commit|pr]
 - For `commit`, also emits `last|reuse saved message` when a saved message exists
 - Most-recent picks (from `.git/{tool}-choice-history`) float to the top; remaining combos follow in default order
 - `git-ai commit <provider:model>` and `git-ai pr <provider:model>` accept the emitted value directly
+
+### pull-all
+
+Update every git repo under the current directory. Uses no LLM.
+
+```bash
+git-ai pull-all [depth]   # depth defaults to 4
+```
+
+- Fetches (with `--prune`) and fast-forwards each clean repo; repos with uncommitted changes are skipped and listed at the end, as are failures
+- A branch that was never pushed is left alone and is not a failure; if it has no work of its own, you are asked whether to switch to the default branch
+- Detecting squash merges needs git 2.38 or later; older git treats those branches as unmerged
+- A branch with work not yet in the default branch is updated and left checked out
+- A branch whose work is already in the default branch (squash merges included) is switched to the default branch, which is then updated; you are asked whether to delete the local branch
+- A branch whose remote was deleted without being merged asks before switching
+- Questions take `y`, `N`, `a` (yes to all), or `q` (no to all)
+- Per-repo settings: `git config git-ai.pullIgnore true` skips a repo, `git-ai.pullBranch <name>` overrides the default branch, `git-ai.pullCmd '<command>'` runs that command instead of the fast-forward
 
 ### providers / models
 
@@ -358,10 +378,10 @@ gpt-5.4-mini
 [vertex-anthropic]
 ```
 
-- `[provider]` headers must be one of: `vertex-gemini`, `vertex-anthropic`, `gemini-api`, `claude-code`, `anthropic-api`, `codex`, `openai-api`. Unknown headers are silently dropped.
+- `[provider]` headers must be one of: `vertex-gemini`, `vertex-anthropic`, `gemini-api`, `antigravity`, `claude-code`, `anthropic-api`, `codex`, `openai-api`. Unknown headers are silently dropped.
 - Model IDs under a header are passed through to the provider verbatim, so you can list future model IDs (e.g. a newly released `claude-sonnet-5-0`) without waiting for a git-ai release.
 - `[openai-api]` accepts `base_url = <url>` to target any OpenAI-compatible API (e.g. `https://api.deepseek.com`); the model list is then fetched from that host unfiltered, and the first model pinned under `[openai-api]` becomes the default.
-- Delete the file to restore the full shipped catalog.
+- Delete the file to offer every discovered model again.
 - See [`examples/options.conf`](examples/options.conf) for a starter.
 
 ### Blocking a provider in some directories

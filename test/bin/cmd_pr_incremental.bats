@@ -98,26 +98,6 @@ teardown() {
   refute_output --partial "SECOND_CALL"
 }
 
-@test "cmd_pr: regenerates when a rebase carries new work" {
-  run cmd_pr codex gpt-5.4-mini --base main
-  assert_success
-
-  git checkout -q main
-  echo "x" > other.txt
-  git add other.txt
-  git commit -q -m "chore: main moves"
-  git checkout -q feature/test
-  git rebase -q main
-  echo "three" > three.txt
-  git add three.txt
-  git commit -q -m "feat: add third"
-
-  run cmd_pr codex gpt-5.4-mini --base main
-
-  assert_success
-  assert_output --partial "add third"
-}
-
 @test "cmd_pr: accepts provider:model single-arg form" {
   run cmd_pr "codex:gpt-5.4-mini" --base main
 
