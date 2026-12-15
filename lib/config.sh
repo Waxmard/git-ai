@@ -316,8 +316,7 @@ conf_set_section_setting() {
 
 # Parse the user options file and emit one "provider:model" line per enabled
 # combo. Empty sections drop that provider entirely. Unknown provider section
-# names are silently ignored. Custom model IDs (not in the shipped catalog)
-# are passed through as-is.
+# names are silently ignored. Custom model IDs are passed through as-is.
 #
 # A `projects =` list under a shared [vertex] section expands each base vertex
 # section (`[vertex-gemini]` / `[vertex-anthropic]`) into one profile per
@@ -476,9 +475,9 @@ vertex_resolve() {
 # Emits one "value|label" line per selectable combo for TOOL (commit|pr).
 # Values are either "last" (commit only, when saved message exists) or
 # "provider:model". History-ordered entries come first, then remaining
-# combos in provider-major / model-minor default order. If a user options
-# file exists at $XDG_CONFIG_HOME/git-ai/options.conf it fully replaces the
-# default provider/model catalog for this listing.
+# combos in provider-major / model-minor default order. A user options file
+# at $XDG_CONFIG_HOME/git-ai/options.conf, when present, is the only source;
+# live discovery is used only when none exists.
 list_options() {
   local tool_name="${1:-commit}"
   local providers=() _p
