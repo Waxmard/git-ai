@@ -153,6 +153,20 @@ _default_base() {
   printf '%s\n' "${b#origin/}"
 }
 
+# _resolve_provider TOOL: fill the caller's PROVIDER/MODEL when no provider was given.
+_resolve_provider() {
+  local tool="$1" is_tty=false picked
+  [[ -z "$PROVIDER" ]] && maybe_first_run_setup "$tool"
+  if [[ -z "$PROVIDER" ]]; then
+    [[ -t 1 ]] && is_tty=true
+    picked=$(pick_or_recall_provider "$tool" "$is_tty") || \
+      die "no saved auth method; run 'git-ai providers $tool' and then 'git-ai models <auth-method> $tool'"
+    PROVIDER="${picked%%:*}"
+    [[ "$picked" == *:* ]] && MODEL="${picked#*:}"
+  fi
+  return 0
+}
+
 cmd_commit() {
   require_python
   local PROVIDER MODEL BASE=""
@@ -180,21 +194,7 @@ cmd_commit() {
   fi
   git rev-parse --git-dir >/dev/null 2>&1 || die "not inside a git repository"
 
-  [[ -z "$PROVIDER" ]] && maybe_first_run_setup commit
-
-  if [[ -z "$PROVIDER" ]]; then
-    local IS_TTY=false PICKED
-    [[ -t 1 ]] && IS_TTY=true
-    PICKED=$(pick_or_recall_provider commit "$IS_TTY") || \
-      die "no saved auth method; run 'git-ai providers commit' and then 'git-ai models <auth-method> commit'"
-    if [[ "$PICKED" == *:* ]]; then
-      PROVIDER="${PICKED%%:*}"
-      MODEL="${PICKED#*:}"
-    else
-      PROVIDER="$PICKED"
-    fi
-  fi
-  die_if_provider_disabled "$PROVIDER"
+  _resolve_provider commit
   provider_is_valid "$PROVIDER" || die "unknown auth method: $PROVIDER"
 
   if [[ "$PROVIDER" == "last" ]]; then
@@ -281,7 +281,6 @@ cmd_pr() {
         # (message reuse) and must still be rejected here, not run as a
         # provider.
         local cand_provider="${1%%:*}"
-        die_if_provider_disabled "$cand_provider"
         if [[ "$cand_provider" != last ]] && provider_is_valid "$cand_provider"; then
           PROVIDER="$cand_provider"
           if [[ "$1" == *:* ]]; then
@@ -304,21 +303,7 @@ cmd_pr() {
     esac
   done
 
-  [[ -z "$PROVIDER" ]] && maybe_first_run_setup pr
-
-  if [[ -z "$PROVIDER" ]]; then
-    local IS_TTY=false PICKED
-    [[ -t 1 ]] && IS_TTY=true
-    PICKED=$(pick_or_recall_provider pr "$IS_TTY") || \
-      die "no saved auth method; run 'git-ai providers pr' and then 'git-ai models <auth-method> pr'"
-    if [[ "$PICKED" == *:* ]]; then
-      PROVIDER="${PICKED%%:*}"
-      MODEL="${PICKED#*:}"
-    else
-      PROVIDER="$PICKED"
-    fi
-  fi
-  die_if_provider_disabled "$PROVIDER"
+  _resolve_provider pr
 
   git rev-parse --git-dir >/dev/null 2>&1 || die "not inside a git repository"
   local GIT_DIR
@@ -400,7 +385,6 @@ cmd_providers() {
 }
 
 cmd_models() {
-  die_if_provider_disabled "${1:-}"
   list_models "${1:-}" "${2:-commit}"
 }
 

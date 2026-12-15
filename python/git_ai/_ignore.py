@@ -6,21 +6,6 @@ DEFAULT_EXCLUDES_FILE = "default-excludes.txt"
 IGNORE_FILENAME = ".git-ai-ignore"
 
 
-def _read_pattern_file(path: Path) -> tuple[str, ...]:
-    patterns: list[str] = []
-    for raw in path.read_text(encoding="utf-8").splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#"):
-            continue
-        patterns.append(line)
-    return tuple(patterns)
-
-
-DEFAULT_EXCLUDES: tuple[str, ...] = _read_pattern_file(
-    Path(__file__).with_name(DEFAULT_EXCLUDES_FILE)
-)
-
-
 def _parse_ignore_file(text: str) -> tuple[list[str], list[str]]:
     additions: list[str] = []
     negations: list[str] = []
@@ -35,6 +20,13 @@ def _parse_ignore_file(text: str) -> tuple[list[str], list[str]]:
             continue
         additions.append(line)
     return additions, negations
+
+
+DEFAULT_EXCLUDES: tuple[str, ...] = tuple(
+    _parse_ignore_file(
+        Path(__file__).with_name(DEFAULT_EXCLUDES_FILE).read_text(encoding="utf-8")
+    )[0]
+)
 
 
 def load_ignore_patterns(

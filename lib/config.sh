@@ -34,7 +34,7 @@ list_providers() {
   if [[ -n "$tool_name" ]]; then
     local last ordered=()
     last=$(get_last_provider "$tool_name")
-    if [[ -n "$last" ]] && ! provider_is_disabled "$last"; then
+    if [[ -n "$last" ]]; then
       while IFS= read -r p; do ordered+=("$p"); done < <(order_by_recent "$last" "${all[@]}")
       all=("${ordered[@]}")
     fi

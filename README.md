@@ -56,6 +56,7 @@ git-ai needs at least one of these. `gemini-api` and the two Vertex methods are 
 | Auth Method | Runtime | Credentials |
 |-------------|---------|-------------|
 | `gemini-api` | `curl` + `python3` | `GEMINI_API_KEY` or system keychain |
+| `antigravity` | [Antigravity CLI](https://antigravity.google) (`agy`) | Antigravity CLI session |
 | `vertex-gemini` | `curl` + `python3` + `gcloud` | Google ADC / Vertex credentials |
 | `vertex-anthropic` | `curl` + `python3` + `gcloud` | Google ADC / Vertex credentials |
 | `claude-code` | [Claude Code CLI](https://claude.ai/code) | Claude Code CLI session |
@@ -64,6 +65,8 @@ git-ai needs at least one of these. `gemini-api` and the two Vertex methods are 
 | `openai-api` | `curl` + `python3` | `OPENAI_API_KEY` |
 
 `curl` and `python3` are standard on macOS and most Linux systems.
+
+> **`antigravity` runs on the Google account you sign into `agy` with**, not an API key — run `agy` once interactively so the login is cached, since a headless run cannot authenticate on its own. Its model ids pin reasoning effort in the id itself (`gemini-3.7-flash-medium`), and `agy models` is where git-ai discovers them.
 
 > **Vertex AI support covers only the Gemini (`vertex-gemini`) and Anthropic (`vertex-anthropic`) model families.** Other Vertex publishers (Meta Llama, Mistral, etc.) are not yet supported. To pin a GCP account or run multiple projects, see [Pinning a GCP account (Vertex)](#pinning-a-gcp-account-vertex).
 
@@ -375,7 +378,7 @@ gpt-5.4-mini
 [vertex-anthropic]
 ```
 
-- `[provider]` headers must be one of: `vertex-gemini`, `vertex-anthropic`, `gemini-api`, `claude-code`, `anthropic-api`, `codex`, `openai-api`. Unknown headers are silently dropped.
+- `[provider]` headers must be one of: `vertex-gemini`, `vertex-anthropic`, `gemini-api`, `antigravity`, `claude-code`, `anthropic-api`, `codex`, `openai-api`. Unknown headers are silently dropped.
 - Model IDs under a header are passed through to the provider verbatim, so you can list future model IDs (e.g. a newly released `claude-sonnet-5-0`) without waiting for a git-ai release.
 - `[openai-api]` accepts `base_url = <url>` to target any OpenAI-compatible API (e.g. `https://api.deepseek.com`); the model list is then fetched from that host unfiltered, and the first model pinned under `[openai-api]` becomes the default.
 - Delete the file to restore the full shipped catalog.
