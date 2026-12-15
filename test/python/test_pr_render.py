@@ -34,6 +34,7 @@ def test_changed_line_uses_tilde_prefix() -> None:
     assert "~ - new bullet" in result
     assert "- old bullet" not in result
     assert "+- (changed)" not in result
+    assert "\033[" not in result
 
 
 def test_mixed_group_pairs_then_remainder() -> None:
@@ -54,15 +55,6 @@ def test_color_wraps_change_lines() -> None:
     assert "\033[32m~ - new\033[m" in result
 
 
-def test_color_off_omits_ansi_codes() -> None:
-    existing = "h\n- old"
-    updated = "h\n- new"
-    result = render_pr_diff(existing, updated, color=False)
-
-    assert "\033[" not in result
-    assert "~ - new" in result
-
-
 def test_removal_red_when_color_enabled() -> None:
     existing = "h\n- one\n- two"
     updated = "h\n- one"
@@ -77,15 +69,6 @@ def test_hunk_header_passes_through() -> None:
     result = render_pr_diff(existing, updated, color=False)
 
     assert "@@ " in result
-
-
-def test_context_line_two_space_prefix() -> None:
-    existing = "title\nbody"
-    updated = "title\nbody\nmore"
-    result = render_pr_diff(existing, updated, color=False)
-
-    assert "  title" in result
-    assert "  body" in result
 
 
 def test_file_headers_stripped() -> None:

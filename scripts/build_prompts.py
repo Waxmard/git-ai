@@ -51,14 +51,10 @@ TEMPLATES: dict[str, tuple[str, dict[str, str]]] = {
 
 INCLUDE_RE = re.compile(r"\{\{\s*include:([^\s}]+)\s*\}\}")
 VAR_RE = re.compile(r"\{\{\s*var:([^\s}]+)\s*\}\}")
-MAX_PASSES = 10
 
 
-def _sub(match: re.Match[str]) -> str:
-    resolved = (SRC / match.group(1)).resolve()
-    if not resolved.is_relative_to(SRC.resolve()):
-        raise SystemExit(f"error: include escapes prompts/src/: {match.group(1)}")
-    return resolved.read_text(encoding="utf-8").strip()
+def _partial(path: str) -> str:
+    return (SRC / path).read_text(encoding="utf-8").strip()
 
 
 def render(template: str, variables: dict[str, str] | None = None) -> str:
@@ -68,19 +64,11 @@ def render(template: str, variables: dict[str, str] | None = None) -> str:
         name = match.group(1)
         if name not in values:
             raise SystemExit(f"error: {template} has no value bound for var:{name}")
-        return f"{{{{ include:{values[name]} }}}}"
+        return _partial(values[name])
 
-    text = VAR_RE.sub(_var, (SRC / template).read_text(encoding="utf-8"))
-    for _ in range(MAX_PASSES):
-        if not INCLUDE_RE.search(text):
-            break
-        text = INCLUDE_RE.sub(_sub, text)
-    else:
-        raise SystemExit(
-            f"error: {template} still has includes after {MAX_PASSES} passes "
-            "(circular include?)"
-        )
-    return text
+    text = (SRC / template).read_text(encoding="utf-8")
+    text = INCLUDE_RE.sub(lambda m: _partial(m.group(1)), text)
+    return VAR_RE.sub(_var, text)
 
 
 def main(argv: list[str]) -> int:

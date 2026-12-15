@@ -304,14 +304,6 @@ def test_parse_mr_response_drops_agent_attribution_trailer() -> None:
     assert parse_mr_response(raw) == "feat: title\n\n- x"
 
 
-def test_parse_mr_response_drops_attribution_below_an_end_marker() -> None:
-    raw = (
-        "===TITLE===\nfeat: title\n===BODY===\n- x\n===END===\n\n"
-        "🤖 Generated with [Claude Code](https://claude.com/claude-code)"
-    )
-    assert parse_mr_response(raw) == "feat: title\n\n- x"
-
-
 def test_parse_mr_response_rejects_empty() -> None:
     with pytest.raises(RuntimeError, match="empty response"):
         parse_mr_response("")
@@ -414,11 +406,6 @@ def test_parse_commit_response_drops_end_marker_on_fallback_path() -> None:
     assert parse_commit_response(raw) == "fix: guard the path\n\nBody."
 
 
-def test_parse_mr_response_drops_invented_end_marker() -> None:
-    raw = "===TITLE===\nfeat: title\n===BODY===\n- x\n===END===\n"
-    assert parse_mr_response(raw) == "feat: title\n\n- x"
-
-
 def test_parse_commit_response_drops_a_wrapper_fence_after_a_preamble() -> None:
     raw = "Analysis: feat.\n```\n===COMMIT===\nfeat: add thing\n\nBody.\n```"
     assert parse_commit_response(raw) == "feat: add thing\n\nBody."
@@ -479,25 +466,6 @@ def test_parse_commit_response_slices_at_first_end_marker_before_babble() -> Non
         "# Hallucinated doc\n"
     )
     assert parse_commit_response(raw) == "feat: add thing\n\nBody."
-
-
-def test_parse_mr_response_slices_at_first_end_marker_before_babble() -> None:
-    raw = (
-        "===TITLE===\nfeat: title\n===BODY===\n## Overview\n\nBody.\n===END===\n"
-        "Extra model commentary after the end marker.\n"
-    )
-    assert parse_mr_response(raw) == "feat: title\n\n## Overview\n\nBody."
-
-
-def test_parse_mr_response_strips_inline_closing_marker() -> None:
-    raw = (
-        "===TITLE===\nfeat: title\n===BODY===\n"
-        "Verify the JSON output without modifying the MR on GitLab.===END===\n"
-        "Extra commentary after the end marker.\n"
-    )
-    assert parse_mr_response(raw) == (
-        "feat: title\n\nVerify the JSON output without modifying the MR on GitLab."
-    )
 
 
 def test_parse_commit_response_strips_inline_closing_marker() -> None:

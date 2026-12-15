@@ -10,7 +10,7 @@ setup() {
 @test "git-ai: no arguments exits 1 and prints usage" {
   run "$GIT_AI"
   assert_failure 1
-  assert_output --partial "usage: git-ai <commit|pr|setup|providers|models|options>"
+  assert_output --partial "usage: git-ai <commit|pr|setup|providers|models|options|pull-all>"
 }
 
 @test "git-ai setup: routes to the wizard (not unknown command)" {
