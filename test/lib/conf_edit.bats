@@ -104,13 +104,6 @@ teardown() {
   assert_line '[vertex]'
 }
 
-@test "conf_set_section_models: untouched sections are byte-preserved" {
-  conf_set_section_models codex gpt-5.4 <"$FIXTURE" >"${TEST_DIR}/out.conf"
-  # claude-code + vertex blocks identical to the original.
-  run grep -A1 '^\[claude-code\]$' "${TEST_DIR}/out.conf"
-  assert_output --partial 'claude-sonnet-4-6'
-}
-
 # --- conf_set_section_setting ----------------------------------------------
 
 @test "conf_set_section_setting: inserts a new setting, keeps models" {

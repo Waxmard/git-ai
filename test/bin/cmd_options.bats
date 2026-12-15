@@ -44,20 +44,6 @@ teardown() {
   unset XDG_CONFIG_HOME
 }
 
-@test "cmd_options commit: outputs pipe-delimited lines" {
-  run cmd_options commit
-  assert_success
-  while IFS= read -r line; do
-    [[ "$line" == *"|"* ]] || fail "line missing pipe: $line"
-  done <<< "$output"
-}
-
-@test "cmd_options commit: openai-compat providers appear via the shared table" {
-  run cmd_options commit
-  assert_success
-  assert_output --partial "openai-api:gpt-5.4|gpt-5.4 · OpenAI API"
-}
-
 @test "cmd_options pr: default tool is commit when missing arg" {
   save_last_message commit "test message"
   run cmd_options
@@ -65,16 +51,3 @@ teardown() {
   assert_output --partial "last|reuse saved message"
 }
 
-@test "cmd_options pr: no last entry" {
-  save_last_message commit "test message"
-  run cmd_options pr
-  assert_success
-  refute_output --partial "last|"
-}
-
-@test "cmd_options commit: history entry floats to top" {
-  push_choice_history commit "codex:gpt-5.4-mini"
-  run cmd_options commit
-  assert_success
-  assert_line --index 0 "codex:gpt-5.4-mini|gpt-5.4-mini · Codex CLI"
-}

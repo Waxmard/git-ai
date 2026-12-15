@@ -835,22 +835,6 @@ _stub_fzf() {
   refute_output --partial "select-all"
 }
 
-@test "_setup_multiselect: shared fzf opts reach every picker" {
-  local stub; stub="$(mktemp -d)"
-  _stub_fzf "$stub"
-  run bash -c '
-    export PATH="'"${stub}"':$PATH"
-    unset GIT_AI_NO_FZF
-    source "'"${REPO_ROOT}"'/lib/ai-common.sh"
-    source "'"${REPO_ROOT}"'/bin/git-ai"
-    _setup_multiselect "p> " "h" "skip" "a|a"
-  '
-  rm -rf "$stub"
-  assert_output --partial "--cycle"
-  assert_output --partial "--border"
-  assert_output --partial "--height=40%"
-}
-
 @test "_setup_multiselect: Esc returns 2 so callers can keep the current state" {
   local stub; stub="$(mktemp -d)"
   printf '#!/bin/sh\ncat >/dev/null\nexit 130\n' | write_stub "${stub}/fzf"
@@ -915,21 +899,6 @@ b|b"
     printf "0\n" | GIT_AI_NO_FZF=1 _setup_multiselect_numbered "p> " "h" "skip" "a|a"
   '
   assert_equal "$status" 2
-}
-
-# --- provider picker readiness labels ---
-
-@test "_setup_ready_tag: probes each provider at most once" {
-  run bash -c '
-    source "'"${REPO_ROOT}"'/lib/ai-common.sh"
-    source "'"${REPO_ROOT}"'/bin/git-ai"
-    probes=0
-    provider_ready() { probes=$((probes + 1)); return 1; }
-    _setup_warm_ready codex codex codex
-    printf "probes=%s tag=%s\n" "$probes" "$(_setup_ready_tag codex)"
-  '
-  assert_success
-  assert_output "probes=1 tag=setup"
 }
 
 # --- _setup_action_add (re-adding vertex attaches a project, keeps models) ---

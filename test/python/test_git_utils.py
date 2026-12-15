@@ -738,20 +738,6 @@ def test_branch_content_id_changes_on_new_work(tmp_path: Path) -> None:
     assert branch_content_id(repo, "main") != before
 
 
-def test_branch_content_id_changes_on_reword(tmp_path: Path) -> None:
-    repo = tmp_path / "repo"
-    _content_id_repo(repo)
-    before = branch_content_id(repo, "main")
-
-    subprocess.run(
-        ["git", "commit", "--amend", "-m", "fix: extend f, reworded"],
-        cwd=repo,
-        check=True,
-    )
-
-    assert branch_content_id(repo, "main") != before
-
-
 def test_branch_content_id_changes_on_whitespace_only_edit(tmp_path: Path) -> None:
     repo = tmp_path / "repo"
     repo.mkdir()

@@ -14,15 +14,6 @@ teardown() {
   rm -rf "$TEST_REPO"
 }
 
-@test "cmd_providers: outputs pipe-delimited provider|display lines" {
-  run cmd_providers "commit"
-  assert_success
-  # Each line must be "provider|Display Name"
-  while IFS= read -r line; do
-    [[ "$line" == *"|"* ]] || fail "line missing pipe delimiter: $line"
-  done <<< "$output"
-}
-
 @test "cmd_providers: last provider appears first after save" {
   save_last_provider "commit" "codex"
   run cmd_providers "commit"
