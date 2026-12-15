@@ -10,7 +10,7 @@ Takes a tool name (`commit` or `pr`) plus prompt and input, and emits the model'
 
 A provider token may be profile-qualified (`base@profile`): dispatch on the base, but look up account/project config under the full token, which is the config section name.
 
-**Adding an OpenAI-compatible bearer-auth provider**: `openai-api` is the only bearer-auth provider. Another one means a new `case` arm wherever `openai-api` appears (`git grep openai-api lib/`), plus a `GIT_AI_PROVIDERS` entry, `examples/options.conf`, the `README.md` provider table and a `recommended-models.conf` family line. A `case` pattern can't be built from an expanded variable (a `|` inside `$var` is one literal alternative, not alternation), so the arg loops in `bin/git-ai` call `provider_is_valid` instead of listing tokens.
+**Adding an OpenAI-compatible bearer-auth provider**: `openai-api` is the only bearer-auth provider. Another one means a new `case` arm wherever `openai-api` appears (`git grep openai-api lib/`), plus a `GIT_AI_PROVIDERS` entry, the `README.md` provider table and a `recommended-models.conf` family line. A `case` pattern can't be built from an expanded variable (a `|` inside `$var` is one literal alternative, not alternation), so the arg loops in `bin/git-ai` call `provider_is_valid` instead of listing tokens.
 
 Per-provider notes worth knowing before editing:
 
