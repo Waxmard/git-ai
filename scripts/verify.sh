@@ -8,8 +8,8 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 state="$root/.verify"
 LABEL=verify-git-ai
-COLS=200 ROWS=50
-SANDBOX='' EVIDENCE='' GITDIR='' SESSION='' BLOCK=''
+BOUNDS='[0.02,0.05,0.96,0.85]'
+SANDBOX='' EVIDENCE='' GITDIR='' SESSION='' BLOCK='' LAYER=''
 target=()
 
 die() {
@@ -25,20 +25,23 @@ load_state() {
 }
 
 # screen
-# Print the last ROWS lines of the verify terminal: what a ROWS-high screen shows.
+# Print the verify terminal's last screenful: as many lines as it has rows.
 screen() {
-  rex capture "${target[@]}" --trim | tail -n "$ROWS"
+  local rows
+  rows=$(rex block call "${target[@]}" size | jq -r '.rows')
+  rex capture "${target[@]}" --trim | tail -n "$rows"
 }
 
 # up
-# Start a Rex session whose git-ai is this working tree and whose config is a
+# Open a float in the caller's Rex window whose git-ai is this working tree and whose config is a
 # throwaway copy of the user's options.conf. Backs up this repo's saved PR
 # draft state so `down` can put it back.
 cmd_up() {
   [[ ! -f "$state/state.env" ]] || die 'Verify sandbox already up: run scripts/verify.sh down first'
   command -v rex >/dev/null || die 'rex is required'
   command -v jq >/dev/null || die 'jq is required'
-  local sandbox src gitdir evidence f created session block size
+  [[ -n "${REX_BLOCK:-}" ]] || die 'Run inside a Rex pane: REX_BLOCK is not set'
+  local sandbox src gitdir evidence f view session window request created layer block size
   sandbox=$(mktemp -d)
   src="${XDG_CONFIG_HOME:-$HOME/.config}/git-ai/options.conf"
   mkdir -p "$sandbox/git-ai" "$sandbox/git-state"
@@ -49,27 +52,36 @@ cmd_up() {
   done
   evidence="$state/evidence/$(date +%Y%m%d-%H%M%S)"
   mkdir -p "$evidence"
-  created=$(rex new "$LABEL" --cwd "$root" --json -- env "PATH=$root/bin:$PATH" \
-    "XDG_CONFIG_HOME=$sandbox" BASH_SILENCE_DEPRECATION_WARNING=1 bash --norc --noprofile) || {
+  view=$(rex api call -s "$REX_BLOCK" session.view)
+  session=$(jq -er '.session_id' <<<"$view")
+  window=$(jq -er --arg b "$REX_BLOCK" \
+    'first(.windows[] | select(any(.layers[].blocks[]; .block_id == $b)) | .window_id)' <<<"$view")
+  request=$(jq -n --arg window "$window" --arg label "$LABEL" --arg cwd "$root" \
+    --arg path "$root/bin:$PATH" --arg xdg "$sandbox" --argjson bounds "$BOUNDS" '{
+      window_id: $window, bounds: $bounds, focus: false,
+      layout: {block: {flavor: "com.superlogical.terminal.shell", label: $label, options: {
+        shell: "none", command: ["/bin/bash", "--norc", "--noprofile"], cwd: $cwd,
+        env: {PATH: $path, XDG_CONFIG_HOME: $xdg, BASH_SILENCE_DEPRECATION_WARNING: "1"}}}}}')
+  created=$(rex api call -s "$session" session.new_layer "$request") || {
     rm -rf "$sandbox"
-    die 'rex could not start the verify session'
+    die 'rex could not open the verify float'
   }
-  session=$(jq -er '.session_id' <<<"$created")
-  block=$(jq -er '.initial_windows[0].block_ids[0]' <<<"$created")
-  printf 'SANDBOX=%q\nEVIDENCE=%q\nGITDIR=%q\nSESSION=%q\nBLOCK=%q\n' \
-    "$sandbox" "$evidence" "$gitdir" "$session" "$block" >"$state/state.env"
-  rex block call -s "$session" -b "$block" resize "{\"columns\":$COLS,\"rows\":$ROWS}" >/dev/null
+  layer=$(jq -er '.layer_id' <<<"$created")
+  block=$(jq -er '.block_ids[0]' <<<"$created")
+  printf 'SANDBOX=%q\nEVIDENCE=%q\nGITDIR=%q\nSESSION=%q\nBLOCK=%q\nLAYER=%q\n' \
+    "$sandbox" "$evidence" "$gitdir" "$session" "$block" "$layer" >"$state/state.env"
+  rex block call -s "$session" -b "$block" resize "$(rex block call -s "$session" -b "$REX_BLOCK" size |
+    jq -c --argjson b "$BOUNDS" '{columns: (.columns * $b[2] | floor), rows: (.rows * $b[3] | floor)}')" >/dev/null
   size=$(rex block call -s "$session" -b "$block" size | jq -r '"\(.columns)x\(.rows)"')
-  printf 'SESSION=%s\nBLOCK=%s\nSIZE=%s\nSANDBOX=%s\nEVIDENCE=%s\n' \
-    "$session" "$block" "$size" "$sandbox" "$evidence"
+  printf 'BLOCK=%s\nSIZE=%s\nSANDBOX=%s\nEVIDENCE=%s\n' "$block" "$size" "$sandbox" "$evidence"
 }
 
 # down
-# Kill the session, restore the saved PR draft state, delete the sandbox.
+# Close the float, restore the saved PR draft state, delete the sandbox.
 # Evidence survives.
 cmd_down() {
   load_state
-  rex kill "$SESSION" 2>/dev/null || true
+  rex api call -s "$SESSION" session.close_layer "$(jq -n --arg l "$LAYER" '{layer_id: $l}')" >/dev/null 2>&1 || true
   rm -rf "$GITDIR"/pr-*
   local f
   for f in "$SANDBOX/git-state"/*; do

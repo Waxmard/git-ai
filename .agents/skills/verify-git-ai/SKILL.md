@@ -1,6 +1,6 @@
 ---
 name: verify-git-ai
-description: 'Use once after the last edit of a task that changed a file in this skill''s Source map (the setup wizard, provider calls, model discovery, or `git-ai pr`), or for "verify", "smoke test", "drive it", or "audit the verify skill": starts a sandboxed Rex session, drives the matching journeys in a real terminal, and saves screen captures as evidence.'
+description: 'Use once after the last edit of a task that changed a file in this skill''s Source map (the setup wizard, provider calls, model discovery, or `git-ai pr`), or for "verify", "smoke test", "drive it", or "audit the verify skill": opens a sandboxed Rex float, drives the matching journeys in a real terminal, and saves screen captures as evidence.'
 ---
 
 # Verify git-ai in a terminal
@@ -32,14 +32,14 @@ The full sweep (every journey, in Source map order) runs only when the user asks
 
 ## Launch
 
-`scripts/verify.sh up` starts Rex session `verify-git-ai` (one terminal, resized to 200x50) in the repo root and prints `SESSION=`, `BLOCK=`, `SIZE=`, `SANDBOX=` and `EVIDENCE=`. The session runs on the Rex server and is not shown in the app. Inside the session `git-ai` is this working tree's `bin/git-ai`, and `XDG_CONFIG_HOME` is a throwaway directory holding a copy of the user's `options.conf`, so wizard edits never reach the real config. API keys still come from the user's keychain or environment. The model cache starts empty.
+`scripts/verify.sh up` opens a float labelled `verify-git-ai` over the Rex window you are running in, without taking focus, started in the repo root, and prints `BLOCK=`, `SIZE=`, `SANDBOX=` and `EVIDENCE=`. It needs Rex: if `up` fails with `rex is required` or `Run inside a Rex pane`, do not drive another way; report every mapped journey as not driven and give its first command (`git-ai setup`, or `git-ai pr <provider> --base dev`) as the manual check. Inside the float `git-ai` is this working tree's `bin/git-ai`, and `XDG_CONFIG_HOME` is a throwaway directory holding a copy of the user's `options.conf`, so wizard edits never reach the real config. API keys still come from the user's keychain or environment. The model cache starts empty.
 
 ## Drive
 
 - Type with `scripts/verify.sh type '<text>' enter`; press keys alone with `scripts/verify.sh key <key>...`. Key names are Rex's: `enter`, `tab`, `escape`, `space`, `up`, `down`, `ctrl+c`. In an fzf picker, type a few letters of the row to filter it, then `enter`. `tab` marks a row in a multi-select picker; `escape` cancels.
 - Never call `rex send`, `rex send-key` or `rex capture` yourself: without the verify block they act on the pane you are running in.
-- Wait with `scripts/verify.sh wait '<text on screen>' [seconds]`. No fixed sleeps. The wait text must not appear in the command you typed: the echoed command line matches too, so wait for `PR1-EXIT=0`, not `PR1-EXIT=`. `wait`, `screen` and `shot` read the last 50 lines of output, so text from an earlier step can still match: give each command its own marker.
-- `$SANDBOX` and `$EVIDENCE` are not set inside the session: type the literal paths `up` printed.
+- Wait with `scripts/verify.sh wait '<text on screen>' [seconds]`. No fixed sleeps. The wait text must not appear in the command you typed: the echoed command line matches too, so wait for `PR1-EXIT=0`, not `PR1-EXIT=`. `wait`, `screen` and `shot` read the last screenful of output, so text from an earlier step can still match: give each command its own marker.
+- `$SANDBOX` and `$EVIDENCE` are not set inside the float: type the literal paths `up` printed.
 - Read the screen with `scripts/verify.sh screen` before choosing a row: pickers list whatever the config and the provider return.
 - Proof is the end state the step names, read from `$SANDBOX/git-ai/options.conf` or the command's output. "The menu opened" is not proof. Never edit that file by hand to stand in for a wizard step.
 
@@ -78,7 +78,7 @@ Captures go in the `EVIDENCE` folder `up` printed (`.verify/evidence/<YYYYMMDD-H
 
 ## Cleanup
 
-`scripts/verify.sh down` after the last drive and after every failed attempt. It kills the session, restores the repo's saved PR draft state from before `up`, and deletes the sandbox. Evidence survives.
+`scripts/verify.sh down` after the last drive and after every failed attempt. It closes the float, restores the repo's saved PR draft state from before `up`, and deletes the sandbox. Evidence survives.
 
 ## Upkeep
 
@@ -97,4 +97,4 @@ Report the outcome as one of `clean`, `changed`, or `blocked`, with the evidence
 - Never type a space into a multi-select picker's filter: Space marks the focused row, so `type a project` silently unmarked a current project. Filter with spaceless text such as `typeaproject`.
 - A running `git-ai setup` keeps the `lib/` code it loaded at start. After fixing a bug mid-drive, finish the wizard with "Done" and start it again before driving the step once more.
 - The projects picker may first print `gcloud could not list projects for: <account>`. That account's projects are missing from the list; the custom row still works.
-- `up` printing a `SIZE=` other than `200x50` means a Rex app owns the terminal and set its size, so wide picker rows may be cut. Do not open the `verify-git-ai` session in the app during a drive.
+- The float takes its size from the Rex window, so `SIZE=` varies. Under about 160 columns, wide picker rows are cut: enlarge the Rex window, then `down` and `up` again.
