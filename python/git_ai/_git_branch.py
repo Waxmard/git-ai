@@ -406,6 +406,19 @@ def _blame_introducers(
     return shas
 
 
+def _edits_only_branch_lines(
+    repo_path: str | Path, commit: str, branch_shas: set[str]
+) -> bool:
+    ranges = _commit_preimage_ranges(repo_path, commit)
+    if not ranges:
+        return False
+    for file, start, count in ranges:
+        shas = _blame_introducers(repo_path, f"{commit}^", file, start, count)
+        if not shas or not shas <= branch_shas:
+            return False
+    return True
+
+
 def get_branch_churn_subjects(
     repo_path: str | Path,
     branch_base: str,
@@ -442,22 +455,14 @@ def get_branch_churn_subjects(
 
     churn: list[str] = []
     for commit in commits:
-        ranges = _commit_preimage_ranges(repo_path, commit)
-        if not ranges:
+        if not _edits_only_branch_lines(repo_path, commit, branch_shas):
             continue
-        branch_local = True
-        for file, start, count in ranges:
-            shas = _blame_introducers(repo_path, f"{commit}^", file, start, count)
-            if not shas or not shas <= branch_shas:
-                branch_local = False
-                break
-        if branch_local:
-            try:
-                subject = _git(repo_path, "show", "-s", "--format=%s", commit).strip()
-            except RuntimeError:
-                continue
-            if subject:
-                churn.append(subject)
+        try:
+            subject = _git(repo_path, "show", "-s", "--format=%s", commit).strip()
+        except RuntimeError:
+            continue
+        if subject:
+            churn.append(subject)
     return churn
 
 

@@ -343,6 +343,41 @@ def _resolve_cache_state(
     return effective_existing, base_branch, False, False
 
 
+def _comparable_base_ref(
+    repo_path: Path, base_branch: str, base_ref: str | None
+) -> str:
+    if base_ref is None:
+        raise RuntimeError(
+            f"base branch {base_branch!r} not found in this repository "
+            f"(looked for {base_branch!r} and 'origin/{base_branch}')."
+        )
+    if git_merge_base(repo_path, base_ref, "HEAD") is None:
+        raise RuntimeError(
+            f"{base_branch!r} and HEAD share no common ancestor, so they "
+            f"cannot be compared. Is the base branch correct? It may have "
+            f"been force-pushed or replaced with unrelated history."
+        )
+    return base_ref
+
+
+def _cached_suggested_branch(
+    git_dir: str,
+    current_branch: str | None,
+    base_branch: str,
+    effective_existing: str | None,
+) -> str | None:
+    cached = (
+        load_cached_suggested_branch(git_dir, current_branch, base_branch)
+        if current_branch
+        else None
+    )
+    if cached:
+        return cached
+    if effective_existing:
+        return derive_branch_name(effective_existing) or None
+    return None
+
+
 def prepare_repo_pr_context(
     repo_path: str | Path = ".",
     *,
@@ -377,21 +412,11 @@ def prepare_repo_pr_context(
         )
     )
     diff_scope: DiffScope = "branch" if input_base == base_branch else "since_existing"
-    if input_base == base_branch:
-        if base_ref is None:
-            raise RuntimeError(
-                f"base branch {base_branch!r} not found in this repository "
-                f"(looked for {base_branch!r} and 'origin/{base_branch}')."
-            )
-        diff_ref = base_ref
-        if git_merge_base(repo_path, diff_ref, "HEAD") is None:
-            raise RuntimeError(
-                f"{base_branch!r} and HEAD share no common ancestor, so they "
-                f"cannot be compared. Is the base branch correct? It may have "
-                f"been force-pushed or replaced with unrelated history."
-            )
-    else:
-        diff_ref = input_base
+    diff_ref = (
+        _comparable_base_ref(repo_path, base_branch, base_ref)
+        if input_base == base_branch
+        else input_base
+    )
 
     content_id: str | None = None
     warnings: list[str] = (
@@ -416,18 +441,9 @@ def prepare_repo_pr_context(
         no_changes=True,
         warnings=warnings,
     )
-
-    def _cached_branch() -> str | None:
-        cached = (
-            load_cached_suggested_branch(git_dir, current_branch, base_branch)
-            if current_branch
-            else None
-        )
-        if cached:
-            return cached
-        if effective_existing:
-            return derive_branch_name(effective_existing) or None
-        return None
+    suggested_branch = _cached_suggested_branch(
+        git_dir, current_branch, base_branch, effective_existing
+    )
 
     if history_rewritten:
         content_id, warning, rewritten_unchanged = _rewritten_cache_check(
@@ -440,7 +456,6 @@ def prepare_repo_pr_context(
         )
         warnings.append(warning)
         if rewritten_unchanged:
-            suggested_branch = _cached_branch()
             if current_branch and effective_existing:
                 save_cached_pr(
                     git_dir,
@@ -456,17 +471,15 @@ def prepare_repo_pr_context(
             )
 
     commit_log = get_commit_log(repo_path, diff_ref)
-    if input_base != base_branch and effective_existing and not commit_log.strip():
-        return replace(
-            context, content_id=content_id, suggested_branch=_cached_branch()
-        )
-
-    if input_base == base_branch and not commit_log.strip():
-        raise RuntimeError(f"No commits ahead of {base_branch}")
-
-    if input_base != base_branch and not commit_log.strip():
+    if not commit_log.strip():
+        if input_base != base_branch and effective_existing:
+            return replace(
+                context, content_id=content_id, suggested_branch=suggested_branch
+            )
         raise RuntimeError(
-            f"No commits since {input_base[:12]} and no existing_pr to refine"
+            f"No commits ahead of {base_branch}"
+            if input_base == base_branch
+            else f"No commits since {input_base[:12]} and no existing_pr to refine"
         )
 
     three_dot = input_base == base_branch
@@ -489,5 +502,5 @@ def prepare_repo_pr_context(
         content_id=content_id,
         churn_subjects=churn_subjects,
         no_changes=False,
-        suggested_branch=_cached_branch(),
+        suggested_branch=suggested_branch,
     )

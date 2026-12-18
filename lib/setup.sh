@@ -206,17 +206,21 @@ _setup_pick_providers() {
 # publishers' lists (each pick is routed to the right internal provider later
 # by _setup_provider_for_model); everything else is one discovery call.
 _setup_suggest_models() {
-  local provider="$1" listed
-  if [[ "$provider" == vertex ]]; then
-    listed=$(
-      discover_models vertex-anthropic 2>/dev/null
-      discover_models vertex-gemini 2>/dev/null
-    )
-    listed="${listed#$'\n'}"
-    listed="${listed%$'\n'}"
-  else
-    listed=$(discover_models "$provider" 2>/dev/null)
-  fi
+  local provider="$1" listed suffix=""
+  case "$provider" in
+    vertex | vertex@*)
+      [[ "$provider" == *@* ]] && suffix="@${provider#*@}"
+      listed=$(
+        discover_models "vertex-anthropic${suffix}" --refresh 2>/dev/null
+        discover_models "vertex-gemini${suffix}" --refresh 2>/dev/null
+      )
+      listed="${listed#$'\n'}"
+      listed="${listed%$'\n'}"
+      ;;
+    *)
+      listed=$(discover_models "$provider" --refresh 2>/dev/null)
+      ;;
+  esac
   printf '%s\n' "$listed"
 }
 

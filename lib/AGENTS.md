@@ -27,7 +27,7 @@ Per-provider notes worth knowing before editing:
 
 There is **no hardcoded catalog** — lists come from each provider's own API so new models appear without a git-ai release. `discover_models PROVIDER [--refresh]` serves a disk cache (`$XDG_CONFIG_HOME/git-ai/models-cache/<provider>.list`, TTL via `GIT_AI_MODELS_TTL_MIN`, default 24h), else fetches and caches, else serves a stale cache on failure.
 
-Resolution order is authed API → keyless `models.dev/api.json` → free-text entry, which is what lets a provider with no credentials still populate a picker. Notable per-provider behaviour:
+Resolution order is authed API → stale cache → keyless `models.dev/api.json` (never written to the provider cache) → free-text entry, which is what lets a provider with no credentials still populate a picker. Notable per-provider behaviour:
 
 - `claude-code` / `codex` have no list endpoint and borrow the matching API's catalog.
 - `antigravity` uses `agy models`, the only source for its effort-suffixed ids, and therefore has no models.dev mapping to fall back to.
