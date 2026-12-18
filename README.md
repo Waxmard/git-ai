@@ -66,7 +66,7 @@ git-ai needs at least one of these. `gemini-api` and the two Vertex methods are 
 
 `curl` and `python3` are standard on macOS and most Linux systems.
 
-> **`antigravity` runs on the Google account you sign into `agy` with**, not an API key — run `agy` once interactively so the login is cached, since a headless run cannot authenticate on its own. Its model ids pin reasoning effort in the id itself (`gemini-3.7-flash-medium`), and `agy models` is where git-ai discovers them.
+> **`antigravity` runs on the Google account you sign into `agy` with**, not an API key — run `agy` once interactively so the login is cached, since a headless run cannot authenticate on its own. Its model ids pin reasoning effort in the id itself (`gemini-3.7-flash-medium`), and `agy models` is where git-ai discovers them. Google's terms permit running the unmodified `agy` CLI in headless mode from another tool ([Antigravity FAQ](https://antigravity.google/docs/faq)).
 
 > **Vertex AI support covers only the Gemini (`vertex-gemini`) and Anthropic (`vertex-anthropic`) model families.** Other Vertex publishers (Meta Llama, Mistral, etc.) are not yet supported. To pin a GCP account or run multiple projects, see [Pinning a GCP account (Vertex)](#pinning-a-gcp-account-vertex).
 
