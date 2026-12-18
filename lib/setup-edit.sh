@@ -444,7 +444,7 @@ _setup_change_models() {
     [[ -n "$m" && "$seen" != *$'\n'"$m"$'\n'* ]] || continue
     [[ "$m" != '=custom=' ]] && seen+="$m"$'\n'
     rows+="${m}|${lbl}"$'\n'
-  done < <(_setup_model_rows "$base" "$(_setup_suggest_models "$base")")
+  done < <(_setup_model_rows "$base" "$(_setup_suggest_models "$provider")")
 
   # Nothing pinned and nothing inherited (a provider being set up, or one
   # deliberately emptied): fall back to the recommended rows, so a bare Enter

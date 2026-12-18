@@ -224,6 +224,82 @@ JSON
   refute_line "gemini-2.5-flash-tts"  # non-text variant
 }
 
+@test "_fetch_models_vertex: prefers per-project sections over active gcloud project and fails over on 403" {
+  unset GOOGLE_VERTEX_PROJECT GOOGLE_CLOUD_PROJECT
+  cat >"${TEST_XDG}/git-ai/options.conf" <<'CONF'
+[vertex-gemini@proj-denied]
+account = first@example.test
+
+[vertex-gemini@proj-ok]
+account = second@example.test
+CONF
+  local glog="${TEST_XDG}/gcloud.log" clog="${TEST_XDG}/curl.log"
+  cat <<STUB | write_stub "${STUB}/gcloud"
+#!/bin/sh
+printf '%s\n' "\$*" >>"${glog}"
+case "\$*" in
+  *"config get-value project"*) printf 'unrelated-active\n' ;;
+  *) printf 'tok\n' ;;
+esac
+STUB
+  cat <<STUB | write_stub "${STUB}/curl"
+#!/bin/sh
+cfg=""
+while [ \$# -gt 0 ]; do
+  if [ "\$1" = "-K" ]; then cfg="\$2"; shift 2; continue; fi
+  shift
+done
+proj=\$(sed -n 's/.*X-Goog-User-Project: \([^"]*\)".*/\1/p' "\$cfg")
+printf '%s\n' "\$proj" >>"${clog}"
+if [ "\$proj" = "proj-ok" ]; then
+  printf '{"publisherModels":[{"name":"publishers/google/models/gemini-helium"}]}\n'
+  exit 0
+fi
+exit 22
+STUB
+  run _fetch_models_vertex vertex-gemini google
+  assert_success
+  assert_output "gemini-helium"
+  run cat "$clog"
+  assert_line --index 0 "proj-denied"
+  assert_line --index 1 "proj-ok"
+  refute_line "unrelated-active"
+  run cat "$glog"
+  assert_line --partial "--account=first@example.test"
+  assert_line --partial "--account=second@example.test"
+}
+
+@test "_fetch_models_vertex: qualified profile resolves project override and account" {
+  cat >"${TEST_XDG}/git-ai/options.conf" <<'CONF'
+[vertex-gemini@alias]
+project = real-gcp-id
+account = alias@example.test
+CONF
+  local glog="${TEST_XDG}/gcloud.log" clog="${TEST_XDG}/curl.log"
+  cat <<STUB | write_stub "${STUB}/gcloud"
+#!/bin/sh
+printf '%s\n' "\$*" >>"${glog}"
+printf 'tok\n'
+STUB
+  cat <<STUB | write_stub "${STUB}/curl"
+#!/bin/sh
+cfg=""
+while [ \$# -gt 0 ]; do
+  if [ "\$1" = "-K" ]; then cfg="\$2"; shift 2; continue; fi
+  shift
+done
+sed -n 's/.*X-Goog-User-Project: \([^"]*\)".*/\1/p' "\$cfg" >>"${clog}"
+printf '{"publisherModels":[{"name":"publishers/google/models/gemini-helium"}]}\n'
+STUB
+  run _fetch_models_vertex vertex-gemini@alias google
+  assert_success
+  assert_output "gemini-helium"
+  run cat "$clog"
+  assert_output "real-gcp-id"
+  run cat "$glog"
+  assert_line --partial "--account=alias@example.test"
+}
+
 # --- models.dev keyless fallback ---
 
 @test "_fetch_models_modelsdev: extracts the mapped provider, filters non-text" {
@@ -250,13 +326,27 @@ JSON
   refute_line "dall-e-3"
 }
 
-@test "discover_models: a keyless CLI provider falls back to models.dev" {
-  # No claude-code cache; authed anthropic fetch fails (stubbed curl + no key);
-  # the seeded models.dev catalog supplies the list.
+@test "discover_models: a keyless CLI provider falls back to models.dev without writing provider cache" {
   cat >"${CACHE}/_modelsdev.json" <<'JSON'
 {"anthropic":{"models":{"claude-opus-4-8":{}}}}
 JSON
   run discover_models claude-code
   assert_success
   assert_line "claude-opus-4-8"
+  [ ! -e "${CACHE}/claude-code.list" ]
+}
+
+@test "discover_models: stale authed cache beats models.dev on fetch failure" {
+  printf 'gemini-helium\n' >"${CACHE}/vertex-gemini.list"
+  touch -t 202001010000 "${CACHE}/vertex-gemini.list"
+  export GIT_AI_MODELS_TTL_MIN=1
+  cat >"${CACHE}/_modelsdev.json" <<'JSON'
+{"google":{"models":{"gemini-2.5-flash":{}}}}
+JSON
+  stub_curl_fail
+  run discover_models vertex-gemini
+  assert_success
+  assert_output "gemini-helium"
+  run cat "${CACHE}/vertex-gemini.list"
+  assert_output "gemini-helium"
 }

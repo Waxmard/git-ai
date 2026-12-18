@@ -49,12 +49,8 @@ discover_models() {
     fi
   fi
 
-  # Authed provider API first (reflects the account's real access); fall back to
-  # the keyless models.dev catalog when there's no key/CLI list (covers the CLI
-  # providers, and any provider whose creds aren't set up).
   local fetched
   fetched=$(_fetch_models "$provider" 2>/dev/null)
-  [[ -n "$fetched" ]] || fetched=$(_fetch_models_modelsdev "$provider" 2>/dev/null)
   if [[ -n "$fetched" ]]; then
     mkdir -p "$(_models_cache_dir)" 2>/dev/null || true
     printf '%s\n' "$fetched" >"$cache" 2>/dev/null || true
@@ -62,8 +58,13 @@ discover_models() {
     return 0
   fi
 
-  # Fetch failed (offline, no creds, API error) — serve any stale cache.
   [[ -s "$cache" ]] && { printf '%s\n' "$(<"$cache")"; return 0; }
+
+  fetched=$(_fetch_models_modelsdev "$provider" 2>/dev/null)
+  if [[ -n "$fetched" ]]; then
+    printf '%s\n' "$fetched"
+    return 0
+  fi
   return 1
 }
 
@@ -242,26 +243,23 @@ for i in sorted(set(keep), reverse=True):
 # (the catalog also lists embedding / image / tts / audio variants). User ADC
 # requires a quota project (X-Goog-User-Project) or the API 403s; pageSize maxes
 # at 300, and the catalog is paged. We walk up to a few pages.
-_fetch_models_vertex() {
-  local provider="$1" publisher="$2"
-  local account region project token host cfg
+_fetch_models_vertex_once() {
+  local token_ref="$1" publisher="$2" project="${3:-}"
+  local account region creds token host cfg
 
-  account=$(vertex_resolve "$provider" account)
-  region=$(vertex_resolve "$provider" region)
+  account=$(vertex_resolve "$token_ref" account)
+  region=$(vertex_resolve "$token_ref" region)
   region="${region:-us-central1}"
-  token=$(_vertex_access_token "$account" 2>/dev/null) && [[ -n "$token" ]] || return 1
-
-  # Quota project for the aiplatform API: the provider's own project, else the
-  # gcloud default, else the first shared [vertex] projects entry. Any project
-  # the caller can bill works — it does not affect the (global) catalog.
-  project=$(vertex_resolve "$provider" project)
-  [[ -n "$project" ]] || project=$(_gcloud_active_project)
-  if [[ -z "$project" ]]; then
-    local projlist
-    projlist=$(vertex_config_value "vertex" projects)
-    project=$(printf '%s' "$projlist" | tr ', ' '\n' | awk 'NF{print;exit}')
-  fi
+  creds=$(vertex_resolve "$token_ref" credentials)
+  [[ -n "$project" ]] || project=$(vertex_resolve "$token_ref" project)
   [[ -n "$project" ]] || return 1
+
+  if [[ -n "$creds" ]]; then
+    token=$(GOOGLE_APPLICATION_CREDENTIALS="$creds" _vertex_access_token "$account" 2>/dev/null)
+  else
+    token=$(_vertex_access_token "$account" 2>/dev/null)
+  fi
+  [[ -n "$token" ]] || return 1
 
   [[ "$region" == "global" ]] && host="aiplatform.googleapis.com" \
                               || host="${region}-aiplatform.googleapis.com"
@@ -269,7 +267,7 @@ _fetch_models_vertex() {
     'header = "Authorization: Bearer %s"\nheader = "X-Goog-User-Project: %s"\n' \
     "$token" "$project" || return 1
   # shellcheck disable=SC2016
-  _rm_on_exit 'rm -f "$cfg"' # safety net: an interrupt mid-curl must not leak the key file
+  _rm_on_exit 'rm -f "$cfg"'
 
   local page_token="" url resp st page=0 names="" parsed
   while ((page < 5)); do
@@ -299,7 +297,45 @@ for m in d.get("publisherModels", []):
   done
   rm -f "$cfg"
 
-  # De-dup, drop blanks, preserve order.
-  printf '%s' "$names" | awk 'NF && !seen[$0]++'
+  local out
+  out=$(printf '%s' "$names" | awk 'NF && !seen[$0]++')
+  [[ -n "$out" ]] || return 1
+  printf '%s\n' "$out"
+}
+
+_fetch_models_vertex() {
+  local provider="$1" publisher="$2" proj
+
+  if [[ "$provider" == *@* ]]; then
+    _fetch_models_vertex_once "$provider" "$publisher"
+    return $?
+  fi
+
+  proj=$(vertex_resolve "$provider" project)
+  if [[ -n "$proj" ]] && _fetch_models_vertex_once "$provider" "$publisher" "$proj"; then
+    return 0
+  fi
+
+  while IFS= read -r proj; do
+    [[ -n "$proj" ]] || continue
+    _fetch_models_vertex_once "${provider}@${proj}" "$publisher" && return 0
+  done < <(vertex_section_projects)
+
+  proj="${GOOGLE_VERTEX_PROJECT:-${GOOGLE_CLOUD_PROJECT:-}}"
+  if [[ -n "$proj" ]] && _fetch_models_vertex_once "$provider" "$publisher" "$proj"; then
+    return 0
+  fi
+
+  while IFS= read -r proj; do
+    [[ -n "$proj" ]] || continue
+    _fetch_models_vertex_once "$provider" "$publisher" "$proj" && return 0
+  done < <(vertex_config_value "vertex" projects | tr ', ' '\n')
+
+  proj=$(_gcloud_active_project)
+  if [[ -n "$proj" ]] && _fetch_models_vertex_once "$provider" "$publisher" "$proj"; then
+    return 0
+  fi
+
+  return 1
 }
 
