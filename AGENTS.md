@@ -57,7 +57,8 @@ Keep command logic in `bin/git-ai` and reusable helpers in `lib/`. Everything lo
 
 - `#!/bin/bash`, POSIX-leaning Bash, two-space indent. `snake_case` functions, `UPPERCASE` constants.
 - Fail fast: `die "message"`, `set -o pipefail`. Run `shellcheck` before opening a PR.
-- Python: ruff (`E,F,I,B,UP,SIM,RUF,PL,S`) and strict mypy. `S603`/`S607` are ignored repo-wide because every `subprocess` call is a trusted list-form `git` invocation.
+- Python: ruff (`E,F,I,B,UP,SIM,RUF,PL,S,C90,BLE,C4,RET,PERF,ERA,PGH`, complexity cap 10) and strict mypy. `S603`/`S607` are ignored repo-wide because every `subprocess` call is a trusted list-form `git` invocation.
+- Python comments are gated by `scripts/check-comments.py` (lefthook `no-comments`, CI `python.yml`): only `ponytail:`, SPDX and URL-bearing `#` comments pass, `# noqa` / `# type: ignore` never do, and a docstring needs an `ALLOWED_DOCSTRINGS` entry.
 
 ## Test coverage
 

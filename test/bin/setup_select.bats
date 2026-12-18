@@ -711,6 +711,21 @@ _models_env() {
   assert_line "vertex-gemini@proj-b:gemini-z"
 }
 
+@test "_setup_change_models: preserves vertex@project scope when calling _setup_suggest_models" {
+  printf '[vertex-gemini@proj-a]\ngemini-y\n' >"$CONF"
+  local seen="${XDG_CONFIG_HOME}/suggest.arg"
+  run bash -c '
+    source "'"${REPO_ROOT}"'/lib/ai-common.sh"
+    source "'"${REPO_ROOT}"'/bin/git-ai"
+    _setup_suggest_models() { printf "%s\n" "$1" >"'"$seen"'"; printf "gemini-z\n"; }
+    recommended_model() { return 0; }
+    printf "0\n" | GIT_AI_NO_FZF=1 _setup_change_models "'"$CONF"'" vertex@proj-a
+  '
+  assert_success
+  run cat "$seen"
+  assert_output "vertex@proj-a"
+}
+
 # --- _setup_action_reset (re-run fresh flow over an existing config) ---
 
 @test "_setup_action_reset: declining keeps the config untouched" {

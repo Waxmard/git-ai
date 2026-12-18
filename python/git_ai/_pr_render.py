@@ -35,12 +35,9 @@ def render_pr_diff(existing: str, updated: str, *, color: bool) -> str:
 
     def flush() -> None:
         pairs = min(len(minus), len(plus))
-        for k in range(pairs):
-            out.append(_color(f"~ {plus[k]}", _GREEN, color))
-        for k in range(pairs, len(minus)):
-            out.append(_color(f"- {minus[k]}", _RED, color))
-        for k in range(pairs, len(plus)):
-            out.append(_color(f"+ {plus[k]}", _GREEN, color))
+        out.extend(_color(f"~ {text}", _GREEN, color) for text in plus[:pairs])
+        out.extend(_color(f"- {text}", _RED, color) for text in minus[pairs:])
+        out.extend(_color(f"+ {text}", _GREEN, color) for text in plus[pairs:])
         minus.clear()
         plus.clear()
 

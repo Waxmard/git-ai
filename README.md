@@ -187,7 +187,7 @@ Bring your own Claude / Gemini / OpenAI / ADK / anything — sync or async.
 import git_ai
 
 system, user = git_ai.build_commit_prompt(diff_text)
-raw = my_llm(system, user)               # your call: SDK, agent framework, REST, etc.
+raw = my_llm(system, user)  # your call: SDK, agent framework, REST, etc.
 commit_msg = git_ai.parse_commit_response(raw)
 ```
 
@@ -196,8 +196,8 @@ commit_msg = git_ai.parse_commit_response(raw)
 `parse_commit_response` only parses — fences off, `===COMMIT===` marker unwrapped, agent trailers dropped. The two formatting rules the `git-ai` CLI enforces deterministically are separate calls, so a library consumer opts into them:
 
 ```python
-msg = git_ai.wrap_commit_body(commit_msg)          # hard-wrap prose at BODY_WRAP_WIDTH (72)
-trim = git_ai.enforce_subject_limit(msg)           # cut the subject to SUBJECT_LIMIT (70)
+msg = git_ai.wrap_commit_body(commit_msg)  # hard-wrap prose at BODY_WRAP_WIDTH (72)
+trim = git_ai.enforce_subject_limit(msg)  # cut the subject to SUBJECT_LIMIT (70)
 commit_msg = trim.message
 if trim.over_limit:
     warn(f"subject is {trim.subject_length} chars with no clean clause break")
@@ -244,7 +244,7 @@ commit_msg = git_ai.parse_commit_response(my_llm(system, user))
 # PR description with incremental cache reuse
 ctx = git_ai.prepare_repo_pr_context(".", base_branch="main")
 if ctx.no_changes:
-    pr_text = ctx.existing_pr            # HEAD unchanged, reuse cached PR
+    pr_text = ctx.existing_pr  # HEAD unchanged, reuse cached PR
 else:
     system, user = git_ai.build_mr_prompt(
         diff=ctx.diff,
@@ -279,6 +279,7 @@ import git_ai
 from anthropic import AsyncAnthropic
 
 client = AsyncAnthropic()
+
 
 async def commit_msg(diff: str) -> str:
     system, user = git_ai.build_commit_prompt(diff)

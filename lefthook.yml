@@ -22,7 +22,7 @@ pre-commit:
       run: make test
 
     python:
-      glob: "{python/**/*.py,test/python/**/*.py,pyproject.toml}"
+      glob: "{python/**/*.py,test/python/*.py,test/python/**/*.py,pyproject.toml}"
       run: |
         set -e
         make py-format
