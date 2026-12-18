@@ -1,5 +1,18 @@
 # Changelog
 
+## [7.2.0](https://github.com/Waxmard/git-ai/compare/v7.1.0...v7.2.0) (2026-12-18)
+
+
+### Features
+
+* add pull-all to update every repo under a directory ([#187](https://github.com/Waxmard/git-ai/issues/187)) ([abf0d3b](https://github.com/Waxmard/git-ai/commit/abf0d3b8dbb955a6c1f2744c5d0baed14676c968))
+* re-enable the antigravity provider ([44e16ff](https://github.com/Waxmard/git-ai/commit/44e16ff30f3fbb45e0f3b664af5024a8fc19e414))
+
+
+### Bug Fixes
+
+* discover Vertex AI models from configured project profiles ([#190](https://github.com/Waxmard/git-ai/issues/190)) ([c6fb809](https://github.com/Waxmard/git-ai/commit/c6fb809dcfe059c47fde1c560d4b03979f0ef83d))
+
 ## [7.1.0](https://github.com/Waxmard/git-ai/compare/v7.0.0...v7.1.0) (2026-12-07)
 
 
