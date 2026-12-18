@@ -1,6 +1,6 @@
 {
   "name": "@waxmard/git-ai",
-  "version": "7.1.0",
+  "version": "7.2.0",
   "description": "Git workflow tools, mostly LLM-powered: generate commit messages and PR titles with Claude, Gemini, or Codex, and update every repo under a directory with pull-all",
   "keywords": [
     "git",
