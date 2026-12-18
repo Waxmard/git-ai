@@ -48,6 +48,9 @@ preview-features = ["audit-command"]
 line-length = 88
 target-version = "py310"
 
+[tool.ruff.format]
+docstring-code-format = true
+
 [tool.ruff.lint]
 select = [
     "E",    # pycodestyle errors
@@ -59,6 +62,13 @@ select = [
     "RUF",  # ruff-specific
     "PL",   # pylint
     "S",    # flake8-bandit (security)
+    "C90",  # mccabe complexity
+    "BLE",  # blind-except
+    "C4",   # flake8-comprehensions
+    "RET",  # flake8-return
+    "PERF", # perflint
+    "ERA",  # eradicate (commented-out code)
+    "PGH",  # pygrep-hooks (blanket suppressions)
 ]
 ignore = [
     "PLR0911",  # too-many-return-statements
@@ -74,6 +84,9 @@ ignore = [
 "test/python/*" = ["S101"]  # assert is expected in tests
 "python/git_ai/_launcher.py" = ["S606"]  # trusted exec: bash off PATH, args as a list, no shell
 "_build_backend.py" = ["F403"]  # re-exports setuptools' PEP 517 hooks
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
 
 [tool.mypy]
 python_version = "3.10"
