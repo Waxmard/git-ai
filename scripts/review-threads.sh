@@ -31,11 +31,16 @@ case "${1:-}" in
   resolve)
     pr="${2:?usage: $0 resolve <pr-number> <thread-id>}"
     id="${3:?usage: $0 resolve <pr-number> <thread-id>}"
-    owner_pr=$(gh api graphql -f id="$id" -f query='
-      query($id: ID!) { node(id: $id) { ... on PullRequestReviewThread { pullRequest { number } } } }' \
-      --jq '.data.node.pullRequest.number')
-    if [ "$owner_pr" != "$pr" ]; then
+    owner=$(gh api graphql -f id="$id" -f query='
+      query($id: ID!) { node(id: $id) { ... on PullRequestReviewThread {
+        pullRequest { number } comments(first: 1) { nodes { author { login } } } } } }' \
+      --jq '.data.node | "\(.pullRequest.number) \(.comments.nodes[0].author.login)"')
+    if [ "${owner% *}" != "$pr" ]; then
       echo "thread $id is not on PR #$pr" >&2
+      exit 1
+    fi
+    if [ "${owner#* }" != "github-actions" ]; then
+      echo "thread $id was not started by github-actions" >&2
       exit 1
     fi
     gh api graphql -f id="$id" -f query='

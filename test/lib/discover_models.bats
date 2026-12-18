@@ -300,6 +300,28 @@ STUB
   assert_line --partial "--account=alias@example.test"
 }
 
+@test "_fetch_models_vertex: section credentials reach the token call" {
+  cat >"${TEST_XDG}/git-ai/options.conf" <<'CONF'
+[vertex-gemini@p]
+project = p
+credentials = /x/creds.json
+CONF
+  local glog="${TEST_XDG}/gcloud.log"
+  cat <<STUB | write_stub "${STUB}/gcloud"
+#!/bin/sh
+printf 'creds=%s\n' "\${GOOGLE_APPLICATION_CREDENTIALS:-}" >>"${glog}"
+printf 'tok\n'
+STUB
+  stub_curl_ok <<'JSON'
+{"publisherModels":[{"name":"publishers/google/models/gemini-helium"}]}
+JSON
+  run _fetch_models_vertex vertex-gemini@p google
+  assert_success
+  assert_output "gemini-helium"
+  run cat "$glog"
+  assert_line "creds=/x/creds.json"
+}
+
 # --- models.dev keyless fallback ---
 
 @test "_fetch_models_modelsdev: extracts the mapped provider, filters non-text" {
