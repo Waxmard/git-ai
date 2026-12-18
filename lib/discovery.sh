@@ -303,8 +303,15 @@ for m in d.get("publisherModels", []):
   printf '%s\n' "$out"
 }
 
+_vertex_try() {
+  local key="$1"$'\t'"$2"
+  [[ "$_vertex_tried" != *$'\n'"$key"$'\n'* ]] || return 1
+  _vertex_tried+="$key"$'\n'
+  _fetch_models_vertex_once "$1" "$publisher" "$2"
+}
+
 _fetch_models_vertex() {
-  local provider="$1" publisher="$2" proj
+  local provider="$1" publisher="$2" proj _vertex_tried=$'\n'
 
   if [[ "$provider" == *@* ]]; then
     _fetch_models_vertex_once "$provider" "$publisher"
@@ -312,30 +319,17 @@ _fetch_models_vertex() {
   fi
 
   proj=$(vertex_resolve "$provider" project)
-  if [[ -n "$proj" ]] && _fetch_models_vertex_once "$provider" "$publisher" "$proj"; then
-    return 0
-  fi
-
+  [[ -n "$proj" ]] && _vertex_try "$provider" "$proj" && return 0
   while IFS= read -r proj; do
-    [[ -n "$proj" ]] || continue
-    _fetch_models_vertex_once "${provider}@${proj}" "$publisher" && return 0
+    [[ -n "$proj" ]] && _vertex_try "${provider}@${proj}" "" && return 0
   done < <(vertex_section_projects)
-
   proj="${GOOGLE_VERTEX_PROJECT:-${GOOGLE_CLOUD_PROJECT:-}}"
-  if [[ -n "$proj" ]] && _fetch_models_vertex_once "$provider" "$publisher" "$proj"; then
-    return 0
-  fi
-
+  [[ -n "$proj" ]] && _vertex_try "$provider" "$proj" && return 0
   while IFS= read -r proj; do
-    [[ -n "$proj" ]] || continue
-    _fetch_models_vertex_once "$provider" "$publisher" "$proj" && return 0
+    [[ -n "$proj" ]] && _vertex_try "$provider" "$proj" && return 0
   done < <(vertex_config_value "vertex" projects | tr ', ' '\n')
-
   proj=$(_gcloud_active_project)
-  if [[ -n "$proj" ]] && _fetch_models_vertex_once "$provider" "$publisher" "$proj"; then
-    return 0
-  fi
-
+  [[ -n "$proj" ]] && _vertex_try "$provider" "$proj" && return 0
   return 1
 }
 
