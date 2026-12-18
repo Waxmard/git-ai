@@ -1,6 +1,6 @@
 ---
 name: verify-git-ai
-description: 'Use once after the last edit of a task that changed a file in this skill''s Source map (the setup wizard, provider calls, model discovery, or `git-ai pr`), or for "verify", "smoke test", "drive it", or "audit the verify skill": starts a sandboxed tmux session, drives the matching journeys in a real terminal, and saves screen captures as evidence.'
+description: 'Use once after the last edit of a task that changed a file in this skill''s Source map (the setup wizard, provider calls, model discovery, or `git-ai pr`), or for "verify", "smoke test", "drive it", or "audit the verify skill": starts a sandboxed Rex session, drives the matching journeys in a real terminal, and saves screen captures as evidence.'
 ---
 
 # Verify git-ai in a terminal
@@ -32,14 +32,15 @@ The full sweep (every journey, in Source map order) runs only when the user asks
 
 ## Launch
 
-`scripts/verify.sh up` starts tmux session `verify-git-ai` (200x50) in the repo root and prints `SANDBOX=` and `EVIDENCE=`. Inside the session `git-ai` is this working tree's `bin/git-ai`, and `XDG_CONFIG_HOME` is a throwaway directory holding a copy of the user's `options.conf`, so wizard edits never reach the real config. API keys still come from the user's keychain or environment. The model cache starts empty.
+`scripts/verify.sh up` starts Rex session `verify-git-ai` (one terminal, resized to 200x50) in the repo root and prints `SESSION=`, `BLOCK=`, `SIZE=`, `SANDBOX=` and `EVIDENCE=`. The session runs on the Rex server and is not shown in the app. Inside the session `git-ai` is this working tree's `bin/git-ai`, and `XDG_CONFIG_HOME` is a throwaway directory holding a copy of the user's `options.conf`, so wizard edits never reach the real config. API keys still come from the user's keychain or environment. The model cache starts empty.
 
 ## Drive
 
-- Type with `tmux send-keys -t verify-git-ai '<text>' Enter`. In an fzf picker, type a few letters of the row to filter it, then `Enter`. `Tab` marks a row in a multi-select picker; `Escape` cancels.
-- Wait with `scripts/verify.sh wait '<text on screen>' [seconds]`. No fixed sleeps. The wait text must not appear in the command you typed: the echoed command line matches too, so wait for `PR-EXIT=0`, not `PR-EXIT=`.
+- Type with `scripts/verify.sh type '<text>' enter`; press keys alone with `scripts/verify.sh key <key>...`. Key names are Rex's: `enter`, `tab`, `escape`, `space`, `up`, `down`, `ctrl+c`. In an fzf picker, type a few letters of the row to filter it, then `enter`. `tab` marks a row in a multi-select picker; `escape` cancels.
+- Never call `rex send`, `rex send-key` or `rex capture` yourself: without the verify block they act on the pane you are running in.
+- Wait with `scripts/verify.sh wait '<text on screen>' [seconds]`. No fixed sleeps. The wait text must not appear in the command you typed: the echoed command line matches too, so wait for `PR1-EXIT=0`, not `PR1-EXIT=`. `wait`, `screen` and `shot` read the last 50 lines of output, so text from an earlier step can still match: give each command its own marker.
 - `$SANDBOX` and `$EVIDENCE` are not set inside the session: type the literal paths `up` printed.
-- Read the screen with `tmux capture-pane -p -t verify-git-ai` before choosing a row: pickers list whatever the config and the provider return.
+- Read the screen with `scripts/verify.sh screen` before choosing a row: pickers list whatever the config and the provider return.
 - Proof is the end state the step names, read from `$SANDBOX/git-ai/options.conf` or the command's output. "The menu opened" is not proof. Never edit that file by hand to stand in for a wizard step.
 
 ### Wizard
@@ -60,12 +61,12 @@ Start with `git-ai setup` and wait for `Action (Enter to finish)>`.
 
 Use provider `openai-api` and the first model pinned under `[openai-api]` in `options.conf`, unless the task changed another provider's runner and the config has that provider. Redirect stdout so git-ai sees a non-terminal and leaves the clipboard alone.
 
-- `git-ai pr <provider> <model> --base dev --fresh >"<EVIDENCE>/pr-1.out" 2>"<EVIDENCE>/pr-1.err"; echo PR-EXIT=$?` → `PR-EXIT=0`; `pr-1.out` holds a title and a body; `pr-1.err` has no `failed to prepare PR context`.
-- The same command without `--fresh`, to `pr-2.out`/`pr-2.err` → `PR-EXIT=0`; `pr-2.err` contains `no new commits since last generation, using cached output`; `pr-2.out` is identical to `pr-1.out`.
+- `git-ai pr <provider> <model> --base dev --fresh >"<EVIDENCE>/pr-1.out" 2>"<EVIDENCE>/pr-1.err"; echo PR1-EXIT=$?` → `PR1-EXIT=0`; `pr-1.out` holds a title and a body; `pr-1.err` has no `failed to prepare PR context`.
+- The same command without `--fresh`, to `pr-2.out`/`pr-2.err`, ending `echo PR2-EXIT=$?` → `PR2-EXIT=0`; `pr-2.err` contains `no new commits since last generation, using cached output`; `pr-2.out` is identical to `pr-1.out`.
 
 ## Not driven here
 
-- Paste handling of the outer terminal app (Cmd+V into the key prompt): tmux bypasses it. Manual check: paste a key in `git-ai setup` → "Add a provider" and read the `Captured N chars` line.
+- Paste handling of the terminal app (Cmd+V into the key prompt): `verify.sh type` writes straight to the terminal, so the app's paste path is never exercised. Manual check: paste a key in `git-ai setup` → "Add a provider" and read the `Captured N chars` line.
 - Storing an API key: it would write to the real keychain.
 - The clipboard copy and the `$EDITOR` round trip.
 - `git-ai commit`: see the Source map.
@@ -96,3 +97,4 @@ Report the outcome as one of `clean`, `changed`, or `blocked`, with the evidence
 - Never type a space into a multi-select picker's filter: Space marks the focused row, so `type a project` silently unmarked a current project. Filter with spaceless text such as `typeaproject`.
 - A running `git-ai setup` keeps the `lib/` code it loaded at start. After fixing a bug mid-drive, finish the wizard with "Done" and start it again before driving the step once more.
 - The projects picker may first print `gcloud could not list projects for: <account>`. That account's projects are missing from the list; the custom row still works.
+- `up` printing a `SIZE=` other than `200x50` means a Rex app owns the terminal and set its size, so wide picker rows may be cut. Do not open the `verify-git-ai` session in the app during a drive.
