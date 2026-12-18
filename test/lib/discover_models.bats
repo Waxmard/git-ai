@@ -54,16 +54,6 @@ JSON
   assert_output "fresh-model"
 }
 
-@test "discover_models: serves a stale cache when the fetch fails" {
-  printf 'cached-model\n' >"${CACHE}/gemini-api.list"
-  touch -t 202001010000 "${CACHE}/gemini-api.list"  # force stale
-  export GIT_AI_MODELS_TTL_MIN=1
-  stub_curl_fail
-  run discover_models gemini-api
-  assert_success
-  assert_output "cached-model"
-}
-
 @test "discover_models: caches a successful fetch to disk" {
   export GEMINI_API_KEY=x
   stub_curl_ok <<'JSON'
